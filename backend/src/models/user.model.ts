@@ -44,5 +44,5 @@ const userSchema = new Schema<IUser>(
   }
 );
 
-const User = mongoose.model<IUser>('User', userSchema);
+const User = mongoose.model<IUser>('User', userSchema, 'User');
 export default User;
