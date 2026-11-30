@@ -1,0 +1,323 @@
+import type { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
+
+import Booking, {
+  type IPassenger,
+  type IBooking,
+} from "../models/booking.model.js";
+import Ticket from "../models/ticket.model.js";
+import Flight from "../models/flight.model.js";
+import Aircraft from "../models/aircraft.model.js";
+import {
+  getCurrentUser,
+  isOwnerOrAdmin,
+} from "../middlewares/auth.middleware.js";
+
+type TicketClass = "economy" | "business";
+
+const generateBookingCode = (): string =>
+  "BK" +
+  Date.now().toString(36).toUpperCase() +
+  Math.random().toString(36).slice(2, 5).toUpperCase();
+
+// Đếm số ghế đã được giữ (booking pending + confirmed) theo từng hạng
+const getBookedSeats = async (
+  flightId: mongoose.Types.ObjectId,
+): Promise<Record<TicketClass, number>> => {
+  const rows = await Booking.aggregate<{ _id: TicketClass; count: number }>([
+    { $match: { flightId, status: { $in: ["pending", "confirmed"] } } },
+    { $unwind: "$passengers" },
+    { $group: { _id: "$passengers.ticketClass", count: { $sum: 1 } } },
+  ]);
+
+  const booked: Record<TicketClass, number> = { economy: 0, business: 0 };
+  for (const row of rows) {
+    booked[row._id] += row.count;
+  }
+  return booked;
+};
+
+// CREATE
+export const createBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const user = getCurrentUser(res);
+    const { flightId, passengers } = req.body;
+
+    if (!mongoose.isValidObjectId(flightId)) {
+      res.status(400).json({ success: false, message: "Invalid flight ID" });
+      return;
+    }
+
+    if (!Array.isArray(passengers) || passengers.length === 0) {
+      res.status(400).json({
+        success: false,
+        message: "At least one passenger is required",
+      });
+      return;
+    }
+
+    // 1. Kiểm tra chuyến bay
+    const flight = await Flight.findById(flightId);
+
+    if (!flight) {
+      res.status(404).json({ success: false, message: "Flight not found" });
+      return;
+    }
+
+    if (!["scheduled", "delayed"].includes(flight.status)) {
+      res.status(400).json({
+        success: false,
+        message: "This flight is not available for booking",
+      });
+      return;
+    }
+
+    if (flight.departureTime <= new Date()) {
+      res.status(400).json({
+        success: false,
+        message: "This flight has already departed",
+      });
+      return;
+    }
+
+    const aircraft = await Aircraft.findById(flight.aircraftId);
+
+    if (!aircraft) {
+      res.status(404).json({ success: false, message: "Aircraft not found" });
+      return;
+    }
+
+    // 2. Kiểm tra hành khách và đếm số ghế cần theo hạng
+    const requested: Record<TicketClass, number> = { economy: 0, business: 0 };
+    const passengerList: IPassenger[] = [];
+
+    for (const p of passengers) {
+      if (!p || !p.fullName || !p.dateOfBirth || !p.passportNumber) {
+        res.status(400).json({
+          success: false,
+          message:
+            "Each passenger needs fullName, dateOfBirth and passportNumber",
+        });
+        return;
+      }
+
+      const rawClass = p.ticketClass ?? "economy";
+
+      if (rawClass !== "economy" && rawClass !== "business") {
+        res.status(400).json({
+          success: false,
+          message: "ticketClass must be economy or business",
+        });
+        return;
+      }
+
+      const ticketClass: TicketClass = rawClass;
+      requested[ticketClass] += 1;
+
+      passengerList.push({
+        fullName: p.fullName,
+        dateOfBirth: p.dateOfBirth,
+        passportNumber: p.passportNumber,
+        ticketClass,
+      });
+    }
+
+    // 3. Kiểm tra còn đủ chỗ theo từng hạng
+    const booked = await getBookedSeats(flight._id);
+
+    for (const cls of ["economy", "business"] as const) {
+      const remaining = aircraft.seatConfiguration[cls] - booked[cls];
+
+      if (requested[cls] > remaining) {
+        res.status(409).json({
+          success: false,
+          message: `Not enough ${cls} seats. Only ${Math.max(remaining, 0)} left`,
+        });
+        return;
+      }
+    }
+
+    // 4. Tính tiền ở server (không tin dữ liệu từ client)
+    const totalAmount =
+      requested.economy * flight.economyPrice +
+      requested.business * flight.businessPrice;
+
+    const booking = await Booking.create({
+      bookingCode: generateBookingCode(),
+      userId: user.id,
+      flightId: flight._id,
+      passengers: passengerList,
+      totalAmount,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Booking created successfully",
+      data: booking,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// READ - bookings của chính mình
+export const getMyBookings = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const user = getCurrentUser(res);
+
+    const bookings = await Booking.find({ userId: user.id })
+      .populate("flightId", "flightNumber departureTime arrivalTime status")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: bookings.length,
+      data: bookings,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// READ ALL - chỉ admin (có thể lọc ?status=pending)
+export const getAllBookings = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const filter: { status?: IBooking["status"] } = {};
+    const { status } = req.query;
+
+    if (typeof status === "string") {
+      if (!["pending", "confirmed", "cancelled"].includes(status)) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid booking status",
+        });
+        return;
+      }
+      filter.status = status as IBooking["status"];
+    }
+
+    const bookings = await Booking.find(filter)
+      .populate("flightId", "flightNumber departureTime arrivalTime status")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: bookings.length,
+      data: bookings,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// READ ONE - kèm danh sách vé
+export const getBookingById = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const user = getCurrentUser(res);
+    const id = String(req.params.id);
+
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(400).json({ success: false, message: "Invalid booking ID" });
+      return;
+    }
+
+    const booking = await Booking.findById(id).populate(
+      "flightId",
+      "flightNumber departureTime arrivalTime status economyPrice businessPrice",
+    );
+
+    if (!booking) {
+      res.status(404).json({ success: false, message: "Booking not found" });
+      return;
+    }
+
+    if (!isOwnerOrAdmin(booking.userId, user)) {
+      res.status(403).json({
+        success: false,
+        message: "You do not have permission to view this booking",
+      });
+      return;
+    }
+
+    const tickets = await Ticket.find({ bookingId: booking._id });
+
+    res.status(200).json({
+      success: true,
+      data: { booking, tickets },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// CANCEL
+export const cancelBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const user = getCurrentUser(res);
+    const id = String(req.params.id);
+
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(400).json({ success: false, message: "Invalid booking ID" });
+      return;
+    }
+
+    const booking = await Booking.findById(id);
+
+    if (!booking) {
+      res.status(404).json({ success: false, message: "Booking not found" });
+      return;
+    }
+
+    if (!isOwnerOrAdmin(booking.userId, user)) {
+      res.status(403).json({
+        success: false,
+        message: "You do not have permission to cancel this booking",
+      });
+      return;
+    }
+
+    if (booking.status === "cancelled") {
+      res.status(400).json({
+        success: false,
+        message: "Booking is already cancelled",
+      });
+      return;
+    }
+
+    booking.status = "cancelled";
+    await booking.save();
+
+    await Ticket.updateMany(
+      { bookingId: booking._id },
+      { status: "cancelled" },
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Booking cancelled successfully",
+      data: booking,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
