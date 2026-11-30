@@ -37,3 +37,21 @@ export interface Flight {
 
   status: "scheduled" | "delayed" | "cancelled" | "completed";
 }
+
+export interface FlightPayload {
+  flightNumber: string;
+
+  airlineId: string;
+  aircraftId: string;
+
+  departureAirportId: string;
+  arrivalAirportId: string;
+
+  departureTime: string;
+  arrivalTime: string;
+
+  economyPrice: number;
+  businessPrice: number;
+
+  status: "scheduled" | "delayed" | "cancelled" | "completed";
+}

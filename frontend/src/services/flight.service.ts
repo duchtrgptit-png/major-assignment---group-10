@@ -1,6 +1,6 @@
 
 import api from "./api";
-import type { Flight } from "../types/flight";
+import type { Flight, FlightPayload } from "../types/flight";
 
 interface FlightResponse {
   success: boolean;
@@ -13,12 +13,16 @@ interface FlightResponse {
 }
 
 // Lấy danh sách chuyến bay
-export const getFlights = async (): Promise<Flight[]> => {
-  const response = await api.get<FlightResponse>("/flights");
+export const getFlights = async (
+  page = 1,
+  limit = 10
+): Promise<FlightResponse> => {
+  const response = await api.get<FlightResponse>("/flights", {
+    params: { page, limit },
+  });
 
-  return response.data.data;
+  return response.data;
 };
-
 // Lấy chi tiết một chuyến bay
 export const getFlightById = async (id: string): Promise<Flight> => {
   const response = await api.get(`/flights/${id}`);
@@ -52,7 +56,7 @@ export const createFlight = async (
 // Cập nhật chuyến bay
 export const updateFlight = async (
   id: string,
-  data: Partial<Flight>
+  data: Partial<FlightPayload>
 ) => {
   const response = await api.put(`/flights/${id}`, data);
 
