@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 
@@ -6,7 +5,11 @@ import airlineRoutes from "./routes/airline.routes.js";
 import airportRoutes from "./routes/airport.routes.js";
 import aircraftRoutes from "./routes/aircraft.routes.js";
 import flightRoutes from "./routes/flight.routes.js";
+
 import authRoutes from "./routes/auth.routes.js";
+import bookingRoutes from "./routes/booking.routes.js";
+import paymentRoutes from "./routes/payment.routes.js";
+
 import notFound from "./middlewares/notFound.middleware.js";
 import errorHandler from "./middlewares/error.middleware.js";
 
@@ -17,14 +20,15 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// API Routes
 app.use("/api/airlines", airlineRoutes);
 app.use("/api/airports", airportRoutes);
 app.use("/api/aircrafts", aircraftRoutes);
 app.use("/api/flights", flightRoutes);
 app.use("/api/auth", authRoutes);
 
-// Server status
+app.use("/api/bookings", bookingRoutes);
+app.use("/api/payments", paymentRoutes);
+
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
