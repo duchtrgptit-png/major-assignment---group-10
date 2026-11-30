@@ -10,15 +10,17 @@ import {
   ChevronRight,
 } from "lucide-react";
 
+import { NavLink } from "react-router-dom";
+
 const menuItems = [
-  { name: "Dashboard", icon: LayoutDashboard },
-  { name: "Flights", icon: Plane, active: true },
-  { name: "Airlines", icon: Building2 },
-  { name: "Airports", icon: MapPin },
-  { name: "Aircrafts", icon: Plane },
-  { name: "Users", icon: Users },
-  { name: "Bookings", icon: CalendarCheck },
-  { name: "Tickets", icon: Ticket },
+  { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+  { name: "Flights", path: "/flights", icon: Plane },
+  { name: "Airlines", path: "/airlines", icon: Building2 },
+  { name: "Airports", path: "/airports", icon: MapPin },
+  { name: "Aircrafts", path: "/aircrafts", icon: Plane },
+  { name: "Users", path: "/users", icon: Users },
+  { name: "Bookings", path: "/bookings", icon: CalendarCheck },
+  { name: "Tickets", path: "/tickets", icon: Ticket },
 ];
 
 function AdminSidebar() {
@@ -48,23 +50,30 @@ function AdminSidebar() {
             const Icon = item.icon;
 
             return (
-              <div
+              <NavLink
                 key={item.name}
-                className={`flex cursor-pointer items-center justify-between rounded-lg px-3 py-3 transition ${
-                  item.active
-                    ? "bg-[#2c94e9] text-white"
-                    : "text-gray-400 hover:bg-gray-800 hover:text-white"
-                }`}
+                to={item.path}
+                className={({ isActive }) =>
+                  `flex items-center justify-between rounded-lg px-3 py-3 transition ${
+                    isActive
+                      ? "bg-[#2c94e9] text-white"
+                      : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                  }`
+                }
               >
-                <div className="flex items-center gap-3">
-                  <Icon size={19} />
-                  <span className="text-sm font-medium">
-                    {item.name}
-                  </span>
-                </div>
+                {({ isActive }) => (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <Icon size={19} />
+                      <span className="text-sm font-medium">
+                        {item.name}
+                      </span>
+                    </div>
 
-                {item.active && <ChevronRight size={17} />}
-              </div>
+                    {isActive && <ChevronRight size={17} />}
+                  </>
+                )}
+              </NavLink>
             );
           })}
         </nav>
