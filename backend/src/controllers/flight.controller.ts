@@ -100,7 +100,11 @@ export const createFlight = async (
 ): Promise<void> => {
   try {
     // 1. Kiểm tra các ID tham chiếu có hợp lệ không
-await validateFlightReferences(req.body);
+const referenceResult = await validateFlightReferences(req.body);
+if (!referenceResult.valid) {
+  res.status(400).json({ success: false, message: referenceResult.message });
+  return;
+}
 
 // 2. Kiểm tra trùng lịch bay
 const conflict = await checkAircraftSchedule(
@@ -559,12 +563,20 @@ export const updateFlight = async (
     const updatedDepartureTime = new Date(
       req.body.departureTime ?? existingFlight.departureTime
     );
-
+    
     const updatedArrivalTime = new Date(
       req.body.arrivalTime ?? existingFlight.arrivalTime
     );
 
     const updatedStatus = req.body.status ?? existingFlight.status;
+
+    if (updatedArrivalTime <= updatedDepartureTime) {
+  res.status(400).json({
+    success: false,
+    message: "Arrival time must be after departure time",
+  });
+  return;
+}
 
     // Chỉ kiểm tra nếu chuyến bay đang hoạt động
     if (["scheduled", "delayed"].includes(updatedStatus)) {
