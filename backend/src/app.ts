@@ -18,11 +18,6 @@ import errorHandler from "./middlewares/error.middleware.js";
 
 const app = express();
 
-// Kiểm tra request gửi đến Backend
-app.use((req, res, next) => {
-  console.log("REQUEST:", req.method, req.originalUrl);
-  next();
-});
 
 // Global Middleware
 app.use(cors());
