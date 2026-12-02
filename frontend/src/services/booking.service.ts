@@ -55,9 +55,37 @@ export const getBookings = async (
   return response.data;
 };
 
-// Admin lấy chi tiết Booking
-export const getBookingById = async (id: string) => {
-  const response = await api.get(`/bookings/${id}`);
+// Kiểu dữ liệu Ticket nằm trong Booking
+export interface BookingTicket {
+  _id: string;
+  ticketNumber: string;
+  bookingId: string;
+  flightId: string;
+  passengerName: string;
+  seatNumber?: string;
+  ticketClass: "economy" | "business";
+  status: "issued" | "cancelled";
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Kiểu dữ liệu chi tiết Booking
+export interface BookingDetailResponse {
+  success: boolean;
+  data: {
+    booking: Booking;
+    tickets: BookingTicket[];
+  };
+}
+
+// Lấy chi tiết Booking
+export const getBookingById = async (
+  id: string
+): Promise<BookingDetailResponse> => {
+  const response = await api.get<BookingDetailResponse>(
+    `/bookings/${id}`
+  );
+
   return response.data;
 };
 

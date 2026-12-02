@@ -23,7 +23,6 @@ function FlightList() {
     page,
     total,
     totalPages,
-    limit,
   } = useFlightStore();
 
 
