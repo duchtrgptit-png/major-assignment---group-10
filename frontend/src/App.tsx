@@ -11,6 +11,7 @@ import UserList from "./pages/users/UserList";
 import Dashboard from "./pages/dashboard/Dashboard";
 
 import { useAuthStore } from "./stores/auth.store";
+import Register from "./pages/auth/Register";
 
 // Kiểm tra quyền Admin
 function RequireAdmin({ children }: { children: React.ReactNode }) {
@@ -49,6 +50,7 @@ function App() {
       <Routes>
         {/* Trang đăng nhập */}
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
         {/* Trang không có quyền truy cập */}
         <Route
