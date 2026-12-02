@@ -8,28 +8,39 @@ interface FlightState {
   loading: boolean;
   error: string | null;
 
-  fetchFlights: () => Promise<void>;
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+
+  fetchFlights: (page?: number) => Promise<void>;
 }
 
 export const useFlightStore = create<FlightState>((set) => ({
-  // Danh sách chuyến bay
   flights: [],
-
-  // Trạng thái tải dữ liệu
   loading: false,
-
-  // Thông báo lỗi
   error: null,
 
-  // Hàm lấy danh sách chuyến bay từ Backend
-  fetchFlights: async () => {
+  page: 1,
+  limit: 10,
+  total: 0,
+  totalPages: 0,
+
+  fetchFlights: async (page = 1) => {
     try {
       set({ loading: true, error: null });
 
-      const flights = await getFlights();
+      const response = await getFlights(page);
+
+      console.log("API response:", response);
+      console.log("Flight data:", response.data);
 
       set({
-        flights: flights,
+        flights: Array.isArray(response.data) ? response.data : [],
+        page: response.page,
+        limit: response.limit,
+        total: response.total,
+        totalPages: response.totalPages,
         loading: false,
       });
     } catch (error) {

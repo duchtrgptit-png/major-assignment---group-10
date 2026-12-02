@@ -1,6 +1,6 @@
-import { createFlight } from "../../services/flight.service";
+import { createFlight, updateFlight,deleteFlight } from "../../services/flight.service";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Plane, Clock, CheckCircle, XCircle } from "lucide-react";
+import { Search, Plane, Clock, CheckCircle, XCircle, Eye, Pencil, Trash2 } from "lucide-react";
 import { useFlightStore } from "../../stores/flight.store";
 import {
   getAircrafts,
@@ -20,6 +20,10 @@ function FlightList() {
     loading,
     error,
     fetchFlights,
+    page,
+    total,
+    totalPages,
+    limit,
   } = useFlightStore();
 
 
@@ -27,6 +31,10 @@ function FlightList() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedFlight, setSelectedFlight] =
+    useState<(typeof flights)[number] | null>(null);
+  const [editingFlight, setEditingFlight] =
+    useState<(typeof flights)[number] | null>(null);
   const [aircrafts, setAircrafts] = useState<Aircraft[]>([]);
   const [airlines, setAirlines] = useState<Airline[]>([]);
   const [airports, setAirports] = useState<Airport[]>([]);
@@ -99,6 +107,51 @@ const handleFormChange = (
     [field]: value,
   }));
 };
+const handleEditFlight = (flight: (typeof flights)[number]) => {
+  setFormData({
+    flightNumber: flight.flightNumber,
+    airlineId: flight.airlineId._id,
+    aircraftId: flight.aircraftId._id,
+    departureAirportId: flight.departureAirportId._id,
+    arrivalAirportId: flight.arrivalAirportId._id,
+    departureTime: new Date(flight.departureTime)
+      .toISOString()
+      .slice(0, 16),
+    arrivalTime: new Date(flight.arrivalTime)
+      .toISOString()
+      .slice(0, 16),
+    economyPrice: String(flight.economyPrice),
+    businessPrice: String(flight.businessPrice),
+    status: flight.status,
+  });
+
+  setSelectedAirlineId(flight.airlineId._id);
+  setEditingFlight(flight);
+  setShowCreateModal(true);
+};
+const handleDeleteFlight = async (id: string) => {
+  // Xác nhận trước khi xóa
+  const isConfirmed = window.confirm(
+    "Bạn có chắc chắn muốn xóa chuyến bay này không?"
+  );
+
+  if (!isConfirmed) {
+    return;
+  }
+
+  try {
+    // Gọi API xóa chuyến bay
+    await deleteFlight(id);
+
+    alert("Xóa chuyến bay thành công!");
+
+    // Tải lại danh sách
+    await fetchFlights();
+  } catch (error) {
+    console.error("Lỗi khi xóa chuyến bay:", error);
+    alert("Không thể xóa chuyến bay. Vui lòng thử lại!");
+  }
+};
 const handleSubmit = async () => {
   try {
     // Kiểm tra các trường bắt buộc
@@ -146,10 +199,15 @@ const handleSubmit = async () => {
         | "completed",
     };
 
-    // Gọi API tạo chuyến bay
-    await createFlight(payload);
-
-    alert("Thêm chuyến bay thành công!");
+    // Nếu đang chỉnh sửa thì gọi API PUT
+    if (editingFlight) {
+      await updateFlight(editingFlight._id, payload);
+      alert("Cập nhật chuyến bay thành công!");
+    } else {
+      // Nếu không thì gọi API POST
+      await createFlight(payload);
+      alert("Thêm chuyến bay thành công!");
+    }
 
     // Đóng modal và tải lại danh sách
     setShowCreateModal(false);
@@ -170,12 +228,13 @@ const handleSubmit = async () => {
     });
 
     setSelectedAirlineId("");
+    setEditingFlight(null);
+
   } catch (error) {
-    console.error("Lỗi khi tạo chuyến bay:", error);
-    alert("Không thể tạo chuyến bay. Vui lòng kiểm tra lại thông tin!");
+    console.error("Lỗi khi lưu chuyến bay:", error);
+    alert("Không thể lưu chuyến bay. Vui lòng kiểm tra lại thông tin!");
   }
 };
-
 
 const filteredAircrafts = aircrafts.filter(
   (aircraft) =>
@@ -370,6 +429,7 @@ const filteredAircrafts = aircrafts.filter(
                   <th className="px-5 py-4">Khởi hành</th>
                   <th className="px-5 py-4">Giá vé</th>
                   <th className="px-5 py-4">Trạng thái</th>
+                  <th className="px-5 py-4 text-center">Thao tác</th>
                 </tr>
               </thead>
 
@@ -420,6 +480,31 @@ const filteredAircrafts = aircrafts.filter(
                           {status.label}
                         </span>
                       </td>
+                      <td className="px-5 py-4 text-center">
+                        <button
+                          onClick={() => setSelectedFlight(flight)}
+                          className="rounded-lg p-2 text-[#2c94e9] transition hover:bg-blue-100"
+                          title="Xem chi tiết"
+                        >
+                          <Eye size={18} />
+                        </button>
+                        <button
+                          onClick={() => handleEditFlight(flight)}
+                            // Sẽ xử lý mở form chỉnh sửa ở bước tiếp theo
+                          
+                          className="rounded-lg p-2 text-orange-500 transition hover:bg-orange-100"
+                          title="Chỉnh sửa chuyến bay"
+                        >
+                          <Pencil size={18} />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteFlight(flight._id)}
+                          className="rounded-lg p-2 text-red-500 transition hover:bg-red-100"
+                          title="Xóa chuyến bay"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -435,9 +520,35 @@ const filteredAircrafts = aircrafts.filter(
           </div>
         )}
 
-        <div className="border-t px-5 py-4 text-sm text-gray-500">
-          Hiển thị {filteredFlights.length} / {flights.length} chuyến bay
+        
+        <div className="border-t px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-sm text-gray-500">
+            Tổng cộng {total} chuyến bay
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => fetchFlights(page - 1)}
+              disabled={page <= 1 || loading}
+              className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Trang trước
+            </button>
+
+            <span className="text-sm text-gray-600">
+              Trang {page} / {totalPages || 1}
+            </span>
+
+            <button
+              onClick={() => fetchFlights(page + 1)}
+              disabled={page >= totalPages || loading}
+              className="rounded-lg bg-[#2c94e9] px-4 py-2 text-sm text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Trang sau
+            </button>
+          </div>
         </div>
+
       </div>
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -702,6 +813,122 @@ const filteredAircrafts = aircrafts.filter(
           </div>
         </div>
       )}
+      {/* Modal xem chi tiết chuyến bay */}
+      {selectedFlight && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+
+            {/* Header */}
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-gray-900">
+                Chi tiết chuyến bay
+              </h2>
+
+              <button
+                onClick={() => setSelectedFlight(null)}
+                className="text-2xl text-gray-500 hover:text-black"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Thông tin chuyến bay */}
+            <div className="space-y-4">
+
+              <div>
+                <p className="text-sm text-gray-500">Mã chuyến bay</p>
+                <p className="text-lg font-bold text-[#2c94e9]">
+                  {selectedFlight.flightNumber}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">Hãng hàng không</p>
+                <p className="font-semibold">
+                  {selectedFlight.airlineId.name}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">Máy bay</p>
+                <p className="font-semibold">
+                  {selectedFlight.aircraftId.aircraftCode}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-gray-500">Sân bay đi</p>
+                  <p className="font-semibold">
+                    {selectedFlight.departureAirportId.code}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {selectedFlight.departureAirportId.city}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-sm text-gray-500">Sân bay đến</p>
+                  <p className="font-semibold">
+                    {selectedFlight.arrivalAirportId.code}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {selectedFlight.arrivalAirportId.city}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">Thời gian khởi hành</p>
+                <p className="font-medium">
+                  {new Date(selectedFlight.departureTime).toLocaleString("vi-VN")}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">Thời gian đến</p>
+                <p className="font-medium">
+                  {new Date(selectedFlight.arrivalTime).toLocaleString("vi-VN")}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">Giá vé phổ thông</p>
+                <p className="font-semibold">
+                  {selectedFlight.economyPrice.toLocaleString("vi-VN")} VNĐ
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">Giá vé thương gia</p>
+                <p className="font-semibold">
+                  {selectedFlight.businessPrice.toLocaleString("vi-VN")} VNĐ
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">Trạng thái</p>
+                <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${getStatus(selectedFlight.status).className}`}>
+                  {getStatus(selectedFlight.status).label}
+                </span>
+              </div>
+
+            </div>
+
+            {/* Footer */}
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => setSelectedFlight(null)}
+                className="rounded-lg bg-[#2c94e9] px-5 py-2 text-white hover:bg-blue-600"
+              >
+                Đóng
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+            
 
     </div>
   );

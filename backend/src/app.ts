@@ -7,6 +7,8 @@ import airportRoutes from "./routes/airport.routes.js";
 import aircraftRoutes from "./routes/aircraft.routes.js";
 import flightRoutes from "./routes/flight.routes.js";
 import authRoutes from "./routes/auth.routes.js";
+import userRoutes from "./routes/user.routes.js";
+
 import notFound from "./middlewares/notFound.middleware.js";
 import errorHandler from "./middlewares/error.middleware.js";
 
@@ -23,6 +25,7 @@ app.use("/api/airports", airportRoutes);
 app.use("/api/aircrafts", aircraftRoutes);
 app.use("/api/flights", flightRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 
 // Server status
 app.get("/", (req, res) => {
