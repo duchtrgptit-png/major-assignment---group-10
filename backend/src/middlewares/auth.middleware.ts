@@ -1,6 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import mongoose from "mongoose";
 import type { UserRole } from "../models/user.model.js";
 
 export interface AuthPayload {
@@ -66,25 +65,32 @@ export interface CurrentUser {
   role: "user" | "admin";
 }
 
+
 export const requireUser = (
   req: Request,
   res: Response,
   next: NextFunction,
 ): void => {
-  const id = req.header("x-user-id");
-  const role = req.header("x-user-role") === "admin" ? "admin" : "user";
+  protect(req as AuthRequest, res, () => {
+    const authReq = req as AuthRequest;
 
-  if (!id || !mongoose.isValidObjectId(id)) {
-    res.status(401).json({
-      success: false,
-      message: "Unauthorized: missing or invalid x-user-id header",
-    });
-    return;
-  }
+    if (!authReq.user) {
+      res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+      return;
+    }
 
-  res.locals.user = { id, role } satisfies CurrentUser;
-  next();
+    res.locals.user = {
+      id: authReq.user.id,
+      role: authReq.user.role,
+    } satisfies CurrentUser;
+
+    next();
+  });
 };
+
 
 export const requireAdmin = (
   req: Request,

@@ -235,3 +235,38 @@ export const getPaymentsByBooking = async (
     next(error);
   }
 };
+
+// Admin xem toàn bộ danh sách thanh toán
+export const getAllPayments = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.max(1, Number(req.query.limit) || 10);
+    const skip = (page - 1) * limit;
+
+    const [payments, total] = await Promise.all([
+      Payment.find()
+        .populate("bookingId", "bookingCode totalAmount status")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+
+      Payment.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      count: payments.length,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      data: payments,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

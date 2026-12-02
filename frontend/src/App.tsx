@@ -1,4 +1,4 @@
-
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import AdminLayout from "./layouts/AdminLayout";
 
@@ -8,6 +8,7 @@ import AircraftList from "./pages/aircrafts/AircraftList";
 import AirportList from "./pages/airports/AirportList";
 import Login from "./pages/auth/Login";
 import UserList from "./pages/users/UserList";
+import Dashboard from "./pages/dashboard/Dashboard";
 
 import { useAuthStore } from "./stores/auth.store";
 
@@ -15,6 +16,15 @@ import { useAuthStore } from "./stores/auth.store";
 function RequireAdmin({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((state) => state.user);
   const token = useAuthStore((state) => state.token);
+  const isInitialized = useAuthStore((state) => state.isInitialized);
+
+  if (!isInitialized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-gray-600">Đang kiểm tra đăng nhập...</p>
+      </div>
+    );
+  }
 
   if (!token || !user) {
     return <Navigate to="/login" replace />;
@@ -28,6 +38,12 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  const initializeAuth = useAuthStore((state) => state.initializeAuth);
+
+  useEffect(() => {
+    initializeAuth();
+  }, [initializeAuth]);
+
   return (
     <BrowserRouter>
       <Routes>
@@ -58,6 +74,18 @@ function App() {
             <RequireAdmin>
               <AdminLayout>
                 <FlightList />
+              </AdminLayout>
+            </RequireAdmin>
+          }
+        />
+
+        {/* Trang Dashboard */}
+        <Route
+          path="/dashboard"
+          element={
+            <RequireAdmin>
+              <AdminLayout>
+                <Dashboard />
               </AdminLayout>
             </RequireAdmin>
           }
@@ -112,7 +140,7 @@ function App() {
         />
 
         {/* Trang mặc định */}
-        <Route path="/" element={<Navigate to="/flights" replace />} />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

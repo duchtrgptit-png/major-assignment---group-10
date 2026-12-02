@@ -19,7 +19,7 @@ export const getAllTickets = async (
     } = req.query;
 
     // 1. Lọc theo trạng thái
-    const filter: Record<string, unknown> = {};
+    const filter: any = {};
 
     if (typeof status === "string") {
       if (!["issued", "cancelled"].includes(status)) {
@@ -37,17 +37,30 @@ export const getAllTickets = async (
     if (typeof search === "string" && search.trim()) {
       const keyword = search.trim();
 
-      filter.$or = [
-        { ticketNumber: { $regex: keyword, $options: "i" } },
-        { passengerName: { $regex: keyword, $options: "i" } },
+      const orConditions: any[] = [
+        {
+          ticketNumber: {
+            $regex: keyword,
+            $options: "i",
+          },
+        },
+        {
+          passengerName: {
+            $regex: keyword,
+            $options: "i",
+          },
+        },
       ];
 
+      // Tìm thêm theo Booking ID và Flight ID nếu keyword là ObjectId
       if (mongoose.isValidObjectId(keyword)) {
-        filter.$or.push(
+        orConditions.push(
           { bookingId: new mongoose.Types.ObjectId(keyword) },
           { flightId: new mongoose.Types.ObjectId(keyword) },
         );
       }
+
+      filter.$or = orConditions;
     }
 
     // 3. Phân trang
@@ -61,7 +74,10 @@ export const getAllTickets = async (
     // 5. Lấy danh sách Ticket
     const tickets = await Ticket.find(filter)
       .populate("bookingId", "bookingCode userId totalAmount status")
-      .populate("flightId", "flightNumber departureTime arrivalTime status")
+      .populate(
+        "flightId",
+        "flightNumber departureTime arrivalTime status",
+      )
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(pageSize);
@@ -90,6 +106,7 @@ export const getTicketById = async (
   try {
     const ticketId = String(req.params.id);
 
+    // Kiểm tra ID hợp lệ
     if (!mongoose.isValidObjectId(ticketId)) {
       res.status(400).json({
         success: false,
@@ -98,9 +115,13 @@ export const getTicketById = async (
       return;
     }
 
+    // Tìm Ticket
     const ticket = await Ticket.findById(ticketId)
       .populate("bookingId", "bookingCode userId totalAmount status")
-      .populate("flightId", "flightNumber departureTime arrivalTime status");
+      .populate(
+        "flightId",
+        "flightNumber departureTime arrivalTime status",
+      );
 
     if (!ticket) {
       res.status(404).json({
@@ -128,6 +149,7 @@ export const cancelTicket = async (
   try {
     const ticketId = String(req.params.id);
 
+    // Kiểm tra ID hợp lệ
     if (!mongoose.isValidObjectId(ticketId)) {
       res.status(400).json({
         success: false,
@@ -136,6 +158,7 @@ export const cancelTicket = async (
       return;
     }
 
+    // Tìm Ticket
     const ticket = await Ticket.findById(ticketId);
 
     if (!ticket) {
@@ -146,6 +169,7 @@ export const cancelTicket = async (
       return;
     }
 
+    // Kiểm tra trạng thái
     if (ticket.status === "cancelled") {
       res.status(400).json({
         success: false,
@@ -154,6 +178,7 @@ export const cancelTicket = async (
       return;
     }
 
+    // Cập nhật trạng thái
     ticket.status = "cancelled";
     await ticket.save();
 
