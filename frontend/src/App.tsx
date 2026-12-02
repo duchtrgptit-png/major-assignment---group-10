@@ -10,6 +10,7 @@ import Login from "./pages/auth/Login";
 import UserList from "./pages/users/UserList";
 import Dashboard from "./pages/dashboard/Dashboard";
 import BookingList from "./pages/bookings/BookingList";
+import TicketList from "./pages/tickets/TicketList";
 
 import { useAuthStore } from "./stores/auth.store";
 
@@ -75,6 +76,18 @@ function App() {
             <RequireAdmin>
               <AdminLayout>
                 <FlightList />
+              </AdminLayout>
+            </RequireAdmin>
+          }
+        />
+
+        {/* Quản lý Ticket */}
+        <Route
+          path="/tickets"
+          element={
+            <RequireAdmin>
+              <AdminLayout>
+                <TicketList />
               </AdminLayout>
             </RequireAdmin>
           }

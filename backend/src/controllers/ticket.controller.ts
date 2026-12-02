@@ -4,6 +4,72 @@ import mongoose from "mongoose";
 
 import Ticket from "../models/ticket.model.js";
 
+
+// ADMIN - Tạo Ticket
+export const createTicket = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const {
+      ticketNumber,
+      bookingId,
+      flightId,
+      passengerName,
+      seatNumber,
+      ticketClass,
+    } = req.body;
+
+    // Kiểm tra ID hợp lệ
+    if (
+      !mongoose.isValidObjectId(bookingId) ||
+      !mongoose.isValidObjectId(flightId)
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid Booking ID or Flight ID",
+      });
+      return;
+    }
+
+    // Kiểm tra Booking và Flight tồn tại
+    const Booking = mongoose.model("Booking");
+    const Flight = mongoose.model("Flight");
+
+    const booking = await Booking.findById(bookingId);
+    const flight = await Flight.findById(flightId);
+
+    if (!booking || !flight) {
+      res.status(404).json({
+        success: false,
+        message: "Booking or Flight not found",
+      });
+      return;
+    }
+
+    // Tạo Ticket bằng Mongoose
+    const ticket = await Ticket.create({
+      ticketNumber,
+      bookingId: new mongoose.Types.ObjectId(bookingId),
+      flightId: new mongoose.Types.ObjectId(flightId),
+      passengerName,
+      seatNumber,
+      ticketClass,
+      status: "issued",
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Ticket created successfully",
+      data: ticket,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
 // ADMIN - Xem danh sách Ticket
 export const getAllTickets = async (
   req: Request,

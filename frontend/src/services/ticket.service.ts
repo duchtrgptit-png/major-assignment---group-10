@@ -6,12 +6,14 @@ export interface Ticket {
   _id: string;
   ticketNumber: string;
   passengerName: string;
+
   bookingId: {
     _id: string;
     bookingCode: string;
     totalAmount: number;
     status: string;
   } | null;
+
   flightId: {
     _id: string;
     flightNumber: string;
@@ -19,9 +21,9 @@ export interface Ticket {
     arrivalTime: string;
     status: string;
   } | null;
-  seatNumber: string;
+
+  seatNumber?: string;
   ticketClass: "economy" | "business";
-  price: number;
   status: "issued" | "cancelled";
   createdAt: string;
   updatedAt: string;

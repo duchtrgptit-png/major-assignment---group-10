@@ -2,6 +2,7 @@
 import { Router } from "express";
 
 import {
+  createTicket,
   getAllTickets,
   getTicketById,
   cancelTicket,
@@ -12,7 +13,15 @@ import {
   requireAdmin,
 } from "../middlewares/auth.middleware.js";
 
+
 const router = Router();
+
+console.log("TICKET ROUTES LOADED");
+
+// Admin tạo Ticket
+router.post("/", requireUser, requireAdmin, createTicket);
+
+console.log("POST TICKET ROUTE REGISTERED");
 
 // Admin xem danh sách Ticket
 router.get("/", requireUser, requireAdmin, getAllTickets);
