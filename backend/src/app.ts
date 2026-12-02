@@ -27,6 +27,7 @@ app.use("/api/airports", airportRoutes);
 app.use("/api/aircrafts", aircraftRoutes);
 app.use("/api/flights", flightRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/payments", paymentRoutes);
