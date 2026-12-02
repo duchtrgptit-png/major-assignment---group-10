@@ -1,0 +1,168 @@
+
+import type { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
+
+import Ticket from "../models/ticket.model.js";
+
+// ADMIN - Xem danh sách Ticket
+export const getAllTickets = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const {
+      status,
+      search,
+      page = "1",
+      limit = "10",
+    } = req.query;
+
+    // 1. Lọc theo trạng thái
+    const filter: Record<string, unknown> = {};
+
+    if (typeof status === "string") {
+      if (!["issued", "cancelled"].includes(status)) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid ticket status",
+        });
+        return;
+      }
+
+      filter.status = status;
+    }
+
+    // 2. Tìm kiếm Ticket
+    if (typeof search === "string" && search.trim()) {
+      const keyword = search.trim();
+
+      filter.$or = [
+        { ticketNumber: { $regex: keyword, $options: "i" } },
+        { passengerName: { $regex: keyword, $options: "i" } },
+      ];
+
+      if (mongoose.isValidObjectId(keyword)) {
+        filter.$or.push(
+          { bookingId: new mongoose.Types.ObjectId(keyword) },
+          { flightId: new mongoose.Types.ObjectId(keyword) },
+        );
+      }
+    }
+
+    // 3. Phân trang
+    const currentPage = Math.max(1, Number(page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(limit) || 10));
+    const skip = (currentPage - 1) * pageSize;
+
+    // 4. Đếm tổng số Ticket
+    const total = await Ticket.countDocuments(filter);
+
+    // 5. Lấy danh sách Ticket
+    const tickets = await Ticket.find(filter)
+      .populate("bookingId", "bookingCode userId totalAmount status")
+      .populate("flightId", "flightNumber departureTime arrivalTime status")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(pageSize);
+
+    // 6. Trả kết quả
+    res.status(200).json({
+      success: true,
+      count: tickets.length,
+      total,
+      page: currentPage,
+      limit: pageSize,
+      totalPages: Math.ceil(total / pageSize),
+      data: tickets,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ADMIN - Xem chi tiết Ticket
+export const getTicketById = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const ticketId = String(req.params.id);
+
+    if (!mongoose.isValidObjectId(ticketId)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID",
+      });
+      return;
+    }
+
+    const ticket = await Ticket.findById(ticketId)
+      .populate("bookingId", "bookingCode userId totalAmount status")
+      .populate("flightId", "flightNumber departureTime arrivalTime status");
+
+    if (!ticket) {
+      res.status(404).json({
+        success: false,
+        message: "Ticket not found",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: ticket,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ADMIN - Hủy Ticket
+export const cancelTicket = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const ticketId = String(req.params.id);
+
+    if (!mongoose.isValidObjectId(ticketId)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID",
+      });
+      return;
+    }
+
+    const ticket = await Ticket.findById(ticketId);
+
+    if (!ticket) {
+      res.status(404).json({
+        success: false,
+        message: "Ticket not found",
+      });
+      return;
+    }
+
+    if (ticket.status === "cancelled") {
+      res.status(400).json({
+        success: false,
+        message: "Ticket is already cancelled",
+      });
+      return;
+    }
+
+    ticket.status = "cancelled";
+    await ticket.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Ticket cancelled successfully",
+      data: ticket,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

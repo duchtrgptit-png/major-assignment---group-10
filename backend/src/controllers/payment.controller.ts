@@ -9,7 +9,8 @@ import {
   isOwnerOrAdmin,
 } from "../middlewares/auth.middleware.js";
 
-// Thanh toán một booking (mô phỏng cổng thanh toán)
+
+// Thanh toán một booking
 export const payBooking = async (
   req: Request,
   res: Response,
@@ -19,11 +20,16 @@ export const payBooking = async (
     const user = getCurrentUser(res);
     const { bookingId, method, simulateFail } = req.body;
 
+    // 1. Kiểm tra Booking ID
     if (!mongoose.isValidObjectId(bookingId)) {
-      res.status(400).json({ success: false, message: "Invalid booking ID" });
+      res.status(400).json({
+        success: false,
+        message: "Invalid booking ID",
+      });
       return;
     }
 
+    // 2. Kiểm tra phương thức thanh toán
     if (typeof method !== "string" || !method.trim()) {
       res.status(400).json({
         success: false,
@@ -32,13 +38,18 @@ export const payBooking = async (
       return;
     }
 
+    // 3. Tìm Booking
     const booking = await Booking.findById(bookingId);
 
     if (!booking) {
-      res.status(404).json({ success: false, message: "Booking not found" });
+      res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
       return;
     }
 
+    // 4. Kiểm tra quyền thanh toán
     if (!isOwnerOrAdmin(booking.userId, user)) {
       res.status(403).json({
         success: false,
@@ -47,6 +58,7 @@ export const payBooking = async (
       return;
     }
 
+    // 5. Booking phải đang chờ thanh toán
     if (booking.status !== "pending") {
       res.status(400).json({
         success: false,
@@ -55,18 +67,18 @@ export const payBooking = async (
       return;
     }
 
-    // Số tiền lấy từ booking, không lấy từ client
-    const payment = await Payment.create({
-      bookingId: booking._id,
-      amount: booking.totalAmount,
-      method: method.trim(),
-      transactionCode: "TX" + Date.now(),
-    });
+    // 6. Tạo mã giao dịch
+    const transactionCode = "TX" + Date.now();
 
-    // Gửi "simulateFail": true để thử trường hợp thanh toán thất bại
+    // 7. Xử lý trường hợp thanh toán thất bại
     if (simulateFail === true) {
-      payment.status = "failed";
-      await payment.save();
+      const payment = await Payment.create({
+        bookingId: booking._id,
+        amount: booking.totalAmount,
+        method: method.trim(),
+        transactionCode,
+        status: "failed",
+      });
 
       res.status(402).json({
         success: false,
@@ -76,29 +88,105 @@ export const payBooking = async (
       return;
     }
 
-    payment.status = "success";
-    payment.paidAt = new Date();
-    await payment.save();
+    // 8. Bắt đầu MongoDB Transaction
+    const session = await mongoose.startSession();
 
-    booking.status = "confirmed";
-    await booking.save();
+    try {
+      let payment;
+      let confirmedBooking;
+      let tickets;
 
-    // Phát hành vé cho từng hành khách
-    const tickets = await Ticket.insertMany(
-      booking.passengers.map((p, index) => ({
-        ticketNumber: `${booking.bookingCode}-${index + 1}`,
-        bookingId: booking._id,
-        flightId: booking.flightId,
-        passengerName: p.fullName,
-        ticketClass: p.ticketClass,
-      })),
-    );
+      await session.withTransaction(async () => {
+        // Chỉ xác nhận nếu Booking vẫn đang pending
+        confirmedBooking = await Booking.findOneAndUpdate(
+          {
+            _id: booking._id,
+            status: "pending",
+          },
+          {
+            $set: { status: "confirmed" },
+          },
+          {
+            new: true,
+            session,
+          },
+        );
 
-    res.status(200).json({
-      success: true,
-      message: "Payment successful",
-      data: { payment, booking, tickets },
-    });
+        if (!confirmedBooking) {
+          throw new Error("BOOKING_NOT_PENDING");
+        }
+
+        // Kiểm tra Booking đã có Ticket chưa
+        const existingTickets = await Ticket.find({
+          bookingId: booking._id,
+        }).session(session);
+
+        if (existingTickets.length > 0) {
+          throw new Error("TICKETS_ALREADY_EXIST");
+        }
+
+        // Tạo Payment thành công
+        const createdPayments = await Payment.create(
+          [
+            {
+              bookingId: booking._id,
+              amount: booking.totalAmount,
+              method: method.trim(),
+              transactionCode,
+              status: "success",
+              paidAt: new Date(),
+            },
+          ],
+          { session },
+        );
+
+        payment = createdPayments[0];
+
+        // Phát hành Ticket cho từng hành khách
+        tickets = await Ticket.insertMany(
+          booking.passengers.map((passenger, index) => ({
+            ticketNumber: `${booking.bookingCode}-${index + 1}`,
+            bookingId: booking._id,
+            flightId: booking.flightId,
+            passengerName: passenger.fullName,
+            ticketClass: passenger.ticketClass,
+          })),
+          { session },
+        );
+      });
+
+      res.status(200).json({
+        success: true,
+        message: "Payment successful",
+        data: {
+          payment,
+          booking: confirmedBooking,
+          tickets,
+        },
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === "BOOKING_NOT_PENDING") {
+          res.status(409).json({
+            success: false,
+            message: "This booking has already been paid or processed",
+          });
+          return;
+        }
+
+        if (error.message === "TICKETS_ALREADY_EXIST") {
+          res.status(409).json({
+            success: false,
+            message: "Tickets already exist for this booking",
+          });
+          return;
+        }
+      }
+
+      throw error;
+    } finally {
+      await session.endSession();
+    }
   } catch (error) {
     next(error);
   }
