@@ -1,22 +1,53 @@
+
 import { Router } from "express";
+
 import {
   getMyProfile,
   updateMyProfile,
   changeMyPassword,
-  getAllUsers,
+  getUsers,
   getUserById,
+  updateUser,
+  deleteUser,
 } from "../controllers/user.controller.js";
-import { protect } from "../middlewares/auth.middleware.js";
+
+import {
+  protect,
+  authorizeRoles,
+} from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
-// Hồ sơ cá nhân (yêu cầu đăng nhập qua JWT)
+// ==========================================
+// USER - Hồ sơ cá nhân
+// ==========================================
+
+// GET /api/users/me
 router.get("/me", protect, getMyProfile);
+
+// PUT /api/users/me
 router.put("/me", protect, updateMyProfile);
+
+// PATCH /api/users/me/password
 router.patch("/me/password", protect, changeMyPassword);
 
-// Danh sách & chi tiết user
-router.get("/", protect, getAllUsers);
-router.get("/:id", protect, getUserById);
+// ==========================================
+// ADMIN - Quản lý người dùng
+// ==========================================
+
+// Tất cả API quản lý bên dưới yêu cầu quyền Admin
+router.use(protect, authorizeRoles("admin"));
+
+// GET /api/users
+router.get("/", getUsers);
+
+// GET /api/users/:id
+router.get("/:id", getUserById);
+
+// PUT /api/users/:id
+router.put("/:id", updateUser);
+
+// DELETE /api/users/:id
+router.delete("/:id", deleteUser);
 
 export default router;

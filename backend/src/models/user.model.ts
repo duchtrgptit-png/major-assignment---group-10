@@ -1,5 +1,7 @@
-import mongoose, { Schema, Document } from 'mongoose';
-export type UserRole = 'user' | 'admin';
+
+import mongoose, { Schema, type Document } from "mongoose";
+
+export type UserRole = "user" | "admin";
 
 export interface IUser extends Document {
   fullName: string;
@@ -35,8 +37,8 @@ const userSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ['user', 'admin'],
-      default: 'user',
+      enum: ["user", "admin"],
+      default: "user",
     },
   },
   {
@@ -44,5 +46,6 @@ const userSchema = new Schema<IUser>(
   }
 );
 
-const User = mongoose.model<IUser>('User', userSchema, 'User');
+const User = mongoose.model<IUser>("User", userSchema, "Users");
+
 export default User;

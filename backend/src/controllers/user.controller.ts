@@ -1,36 +1,55 @@
-import type { Request, Response } from "express";
+
+import type { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import User from "../models/user.model.js";
-import type { AuthRequest } from "../middlewares/auth.middleware.ts";
+import type { AuthRequest } from "../middlewares/auth.middleware.js";
 
-// GET /api/users/me - Lấy thông tin cá nhân của user đang đăng nhập
+// ==========================================
+// USER PROFILE - Người dùng đang đăng nhập
+// ==========================================
+
+// GET /api/users/me
 export const getMyProfile = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;
+
     if (!userId) {
-      return res.status(401).json({ message: "Chưa xác thực người dùng." });
+      return res.status(401).json({
+        success: false,
+        message: "Chưa xác thực người dùng.",
+      });
     }
 
     const user = await User.findById(userId).select("-password");
+
     if (!user) {
-      return res.status(404).json({ message: "Không tìm thấy tài khoản." });
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy tài khoản.",
+      });
     }
 
-    return res.status(200).json({ user });
+    return res.status(200).json({ success: true, user });
   } catch (error) {
     console.error("getMyProfile error:", error);
-    return res
-      .status(500)
-      .json({ message: "Lỗi máy chủ khi lấy thông tin hồ sơ." });
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi máy chủ khi lấy thông tin hồ sơ.",
+    });
   }
 };
 
-// PUT /api/users/me - Cập nhật hồ sơ cá nhân (họ tên, số điện thoại)
+// PUT /api/users/me
 export const updateMyProfile = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;
+
     if (!userId) {
-      return res.status(401).json({ message: "Chưa xác thực người dùng." });
+      return res.status(401).json({
+        success: false,
+        message: "Chưa xác thực người dùng.",
+      });
     }
 
     const { fullName, phone } = req.body as {
@@ -39,13 +58,17 @@ export const updateMyProfile = async (req: AuthRequest, res: Response) => {
     };
 
     const updateData: Record<string, unknown> = {};
+
     if (typeof fullName === "string") {
       const trimmedName = fullName.trim();
+
       if (!trimmedName) {
-        return res
-          .status(400)
-          .json({ message: "Họ và tên không được để trống." });
+        return res.status(400).json({
+          success: false,
+          message: "Họ và tên không được để trống.",
+        });
       }
+
       updateData.fullName = trimmedName;
     }
 
@@ -60,27 +83,36 @@ export const updateMyProfile = async (req: AuthRequest, res: Response) => {
     ).select("-password");
 
     if (!updatedUser) {
-      return res.status(404).json({ message: "Không tìm thấy tài khoản." });
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy tài khoản.",
+      });
     }
 
     return res.status(200).json({
+      success: true,
       message: "Cập nhật thông tin thành công.",
       user: updatedUser,
     });
   } catch (error) {
     console.error("updateMyProfile error:", error);
-    return res
-      .status(500)
-      .json({ message: "Lỗi máy chủ khi cập nhật hồ sơ." });
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi máy chủ khi cập nhật hồ sơ.",
+    });
   }
 };
 
-// PATCH /api/users/me/password - Đổi mật khẩu
+// PATCH /api/users/me/password
 export const changeMyPassword = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;
+
     if (!userId) {
-      return res.status(401).json({ message: "Chưa xác thực người dùng." });
+      return res.status(401).json({
+        success: false,
+        message: "Chưa xác thực người dùng.",
+      });
     }
 
     const { currentPassword, newPassword } = req.body as {
@@ -90,66 +122,205 @@ export const changeMyPassword = async (req: AuthRequest, res: Response) => {
 
     if (!currentPassword || !newPassword) {
       return res.status(400).json({
+        success: false,
         message: "Vui lòng nhập mật khẩu hiện tại và mật khẩu mới.",
       });
     }
 
     if (newPassword.length < 6) {
-      return res
-        .status(400)
-        .json({ message: "Mật khẩu mới cần ít nhất 6 ký tự." });
+      return res.status(400).json({
+        success: false,
+        message: "Mật khẩu mới cần ít nhất 6 ký tự.",
+      });
     }
 
     const user = await User.findById(userId);
+
     if (!user) {
-      return res.status(404).json({ message: "Không tìm thấy tài khoản." });
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy tài khoản.",
+      });
     }
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
+
     if (!isMatch) {
-      return res
-        .status(400)
-        .json({ message: "Mật khẩu hiện tại không chính xác." });
+      return res.status(400).json({
+        success: false,
+        message: "Mật khẩu hiện tại không chính xác.",
+      });
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
     await user.save();
 
-    return res.status(200).json({ message: "Đổi mật khẩu thành công." });
+    return res.status(200).json({
+      success: true,
+      message: "Đổi mật khẩu thành công.",
+    });
   } catch (error) {
     console.error("changeMyPassword error:", error);
-    return res
-      .status(500)
-      .json({ message: "Lỗi máy chủ khi đổi mật khẩu." });
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi máy chủ khi đổi mật khẩu.",
+    });
   }
 };
 
-// GET /api/users - Lấy danh sách người dùng
-export const getAllUsers = async (_req: Request, res: Response) => {
+// ==========================================
+// ADMIN - Quản lý người dùng
+// ==========================================
+
+// GET /api/users
+export const getUsers = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
-    const users = await User.find().select("-password").sort({ createdAt: -1 });
-    return res.status(200).json({ users });
+    const users = await User.find()
+      .select("-password")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: users.length,
+      data: users,
+    });
   } catch (error) {
-    console.error("getAllUsers error:", error);
-    return res
-      .status(500)
-      .json({ message: "Lỗi máy chủ khi lấy danh sách người dùng." });
+    next(error);
   }
 };
 
-// GET /api/users/:id - Lấy chi tiết 1 người dùng theo ID
-export const getUserById = async (req: Request, res: Response) => {
+// GET /api/users/:id
+export const getUserById = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
-    const userId = String(req.params.id);
-    const user = await User.findById(userId).select("-password");
-    if (!user) {
-      return res.status(404).json({ message: "Không tìm thấy người dùng." });
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(400).json({
+        success: false,
+        message: "ID người dùng không hợp lệ",
+      });
+      return;
     }
-    return res.status(200).json({ user });
+
+    const user = await User.findById(id).select("-password");
+
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        message: "Không tìm thấy người dùng",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: user,
+    });
   } catch (error) {
-    console.error("getUserById error:", error);
-    return res
-      .status(500)
-      .json({ message: "Lỗi máy chủ hoặc ID người dùng không hợp lệ." });
+    next(error);
+  }
+};
+
+// PUT /api/users/:id
+export const updateUser = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { fullName, email, phone, role } = req.body;
+
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(400).json({
+        success: false,
+        message: "ID người dùng không hợp lệ",
+      });
+      return;
+    }
+
+    if (role !== undefined && !["user", "admin"].includes(role)) {
+      res.status(400).json({
+        success: false,
+        message: "Role không hợp lệ",
+      });
+      return;
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      id,
+      {
+        ...(fullName !== undefined && { fullName }),
+        ...(email !== undefined && {
+          email: String(email).toLowerCase().trim(),
+        }),
+        ...(phone !== undefined && { phone }),
+        ...(role !== undefined && { role }),
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).select("-password");
+
+    if (!updatedUser) {
+      res.status(404).json({
+        success: false,
+        message: "Không tìm thấy người dùng",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Cập nhật người dùng thành công",
+      data: updatedUser,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// DELETE /api/users/:id
+export const deleteUser = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(400).json({
+        success: false,
+        message: "ID người dùng không hợp lệ",
+      });
+      return;
+    }
+
+    const deletedUser = await User.findByIdAndDelete(id);
+
+    if (!deletedUser) {
+      res.status(404).json({
+        success: false,
+        message: "Không tìm thấy người dùng",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Xóa người dùng thành công",
+    });
+  } catch (error) {
+    next(error);
   }
 };
