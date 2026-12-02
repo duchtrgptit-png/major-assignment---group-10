@@ -5,6 +5,7 @@ import Booking, {
   type IPassenger,
   type IBooking,
 } from "../models/booking.model.js";
+import User from "../models/user.model.js";
 import Ticket from "../models/ticket.model.js";
 import Flight from "../models/flight.model.js";
 import Aircraft from "../models/aircraft.model.js";
@@ -187,15 +188,16 @@ export const getMyBookings = async (
   }
 };
 
-// READ ALL - chỉ admin (có thể lọc ?status=pending)
+// READ ALL - Admin xem danh sách Booking
 export const getAllBookings = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
+    // 1. Lọc theo trạng thái
     const filter: { status?: IBooking["status"] } = {};
-    const { status } = req.query;
+    const { status, search, page = "1", limit = "10" } = req.query;
 
     if (typeof status === "string") {
       if (!["pending", "confirmed", "cancelled"].includes(status)) {
@@ -205,16 +207,58 @@ export const getAllBookings = async (
         });
         return;
       }
+
       filter.status = status as IBooking["status"];
     }
 
-    const bookings = await Booking.find(filter)
-      .populate("flightId", "flightNumber departureTime arrivalTime status")
-      .sort({ createdAt: -1 });
+    // 2. Tìm kiếm theo mã Booking
+    if (typeof search === "string" && search.trim()) {
+      const matchingUsers = await User.find({
+        $or: [
+          { fullName: { $regex: search.trim(), $options: "i" } },
+          { email: { $regex: search.trim(), $options: "i" } },
+        ],
+      }).select("_id");
 
+      const userIds = matchingUsers.map((user) => user._id);
+
+      Object.assign(filter, {
+        $or: [
+          { bookingCode: { $regex: search.trim(), $options: "i" } },
+          { userId: { $in: userIds } },
+        ],
+      });
+    }
+
+    // 3. Phân trang
+    const currentPage = Math.max(1, Number(page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(limit) || 10));
+    const skip = (currentPage - 1) * pageSize;
+
+    // 4. Đếm tổng số Booking phù hợp
+    const total = await Booking.countDocuments(filter);
+
+    
+
+    // 5. Lấy danh sách Booking
+    const bookings = await Booking.find(filter)
+      .populate("userId", "fullName email phone")
+      .populate(
+        "flightId",
+        "flightNumber departureTime arrivalTime status",
+      )
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(pageSize);
+
+    // 6. Trả kết quả
     res.status(200).json({
       success: true,
       count: bookings.length,
+      total,
+      page: currentPage,
+      limit: pageSize,
+      totalPages: Math.ceil(total / pageSize),
       data: bookings,
     });
   } catch (error) {
