@@ -1,0 +1,624 @@
+.ice-home {
+  --primary: #2c94e9;
+
+  --primary-dark: #1a6fb8;
+
+  --navy: #0b2540;
+
+  --gold: #c9a96a;
+
+  --text: #1c2b3a;
+
+  --muted: #5d6b7a;
+
+  --line: #e1e9f1;
+
+  --bg: #f6f9fc;
+
+  --radius: 16px;
+
+  font-family: "Be Vietnam Pro", "Segoe UI", Roboto, sans-serif;
+
+  color: var(--text);
+
+  background: var(--bg);
+
+  line-height: 1.65;
+}
+html:has(.ice-home) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+.ice-home *,
+.ice-home *::before,
+.ice-home *::after {
+  box-sizing: border-box;
+
+  margin: 0;
+
+  padding: 0;
+}
+
+.ice-home a {
+  color: inherit;
+
+  text-decoration: none;
+}
+
+.ice-home img {
+  display: block;
+
+  max-width: 100%;
+}
+
+.ice-home h1,
+.ice-home h2,
+.ice-home h3 {
+  font-family: "Playfair Display", Georgia, serif;
+
+  color: var(--navy);
+
+  line-height: 1.2;
+}
+
+.ice-home .container {
+  width: min(1120px, 100% - 40px);
+
+  margin-inline: auto;
+}
+
+/* Buttons */
+
+.ice-home .btn {
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 8px;
+
+  padding: 10px 22px;
+
+  font: 600 0.95rem inherit;
+
+  font-family: inherit;
+
+  border-radius: 10px;
+
+  border: 1.5px solid transparent;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.ice-home .btn--primary {
+  background: var(--primary);
+
+  color: #fff;
+}
+
+.ice-home .btn--primary:hover {
+  background: var(--primary-dark);
+}
+
+.ice-home .btn--outline {
+  border-color: var(--primary);
+
+  color: var(--primary);
+}
+
+.ice-home .btn--outline:hover {
+  background: var(--primary);
+
+  color: #fff;
+}
+
+.ice-home .btn--lg {
+  height: 52px;
+
+  padding-inline: 32px;
+
+  font-size: 1rem;
+}
+
+.ice-home :focus-visible {
+  outline: 3px solid var(--gold);
+
+  outline-offset: 2px;
+}
+
+/* Header */
+
+.ice-home .header {
+  position: sticky;
+
+  top: 0;
+
+  z-index: 10;
+
+  background: rgba(255, 255, 255, 0.94);
+
+  backdrop-filter: blur(8px);
+
+  border-bottom: 1px solid var(--line);
+}
+
+.ice-home .header__inner {
+  width: min(1120px, 100% - 40px);
+
+  margin-inline: auto;
+
+  height: 72px;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 24px;
+}
+
+.ice-home .logo {
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  font-family: "Playfair Display", serif;
+
+  font-weight: 700;
+
+  font-size: 1.4rem;
+
+  color: var(--primary);
+}
+
+.ice-home .nav {
+  display: flex;
+
+  gap: 32px;
+
+  font-weight: 500;
+}
+
+.ice-home .nav a {
+  color: var(--text);
+
+  padding-block: 4px;
+
+  border-bottom: 2px solid transparent;
+}
+
+.ice-home .nav a:hover {
+  color: var(--primary);
+
+  border-color: var(--gold);
+}
+
+/* Hero */
+
+.ice-home .hero {
+  color: #fff;
+
+  text-align: center;
+
+  padding: 120px 20px 150px;
+
+  background: url("/images/anhnenchinh.jpg") center / cover no-repeat;
+}
+
+.ice-home .hero h1 {
+  color: #fff;
+
+  font-size: clamp(2.4rem, 6vw, 4rem);
+
+  font-weight: 600;
+}
+
+.ice-home .hero h1,
+.ice-home .hero p {
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
+
+.ice-home .hero p {
+  max-width: 520px;
+
+  margin: 20px auto 0;
+
+  font-size: 1.1rem;
+
+  color: #c8dbee;
+}
+
+.ice-home .hero__inner::after {
+  content: "";
+
+  display: block;
+
+  width: 64px;
+
+  height: 2px;
+
+  margin: 28px auto 0;
+
+  background: var(--gold);
+}
+
+/* Search card */
+
+.ice-home .search-wrap {
+  margin-top: -90px;
+
+  position: relative;
+
+  z-index: 2;
+}
+
+.ice-home .search {
+  background: #fff;
+
+  border-radius: 20px;
+
+  padding: 24px 28px 28px;
+
+  box-shadow: 0 24px 60px rgba(11, 37, 64, 0.18);
+
+  border-top: 3px solid var(--primary);
+}
+
+.ice-home .search__tabs {
+  display: inline-flex;
+
+  gap: 4px;
+
+  padding: 4px;
+
+  margin-bottom: 20px;
+
+  background: #eaf4fd;
+
+  border-radius: 12px;
+}
+
+.ice-home .tab {
+  padding: 8px 22px;
+
+  border: 0;
+
+  border-radius: 9px;
+
+  background: transparent;
+
+  color: var(--muted);
+
+  font: 600 0.9rem inherit;
+
+  font-family: inherit;
+
+  cursor: pointer;
+}
+
+.ice-home .tab--active {
+  background: var(--primary);
+
+  color: #fff;
+}
+
+.ice-home .search__grid {
+  display: grid;
+
+  grid-template-columns: 1.2fr 1.2fr 1fr auto;
+
+  gap: 16px;
+
+  align-items: end;
+}
+
+.ice-home .field {
+  display: grid;
+
+  gap: 6px;
+
+  font-size: 0.85rem;
+
+  font-weight: 600;
+
+  color: var(--muted);
+}
+
+.ice-home .field input {
+  height: 52px;
+
+  padding: 0 16px;
+
+  font: 400 1rem inherit;
+
+  font-family: inherit;
+
+  color: var(--text);
+
+  border: 1.5px solid var(--line);
+
+  border-radius: 12px;
+
+  background: #fff;
+}
+
+.ice-home .field input:focus {
+  outline: none;
+
+  border-color: var(--primary);
+
+  box-shadow: 0 0 0 4px rgba(44, 148, 233, 0.18);
+}
+
+/* Sections */
+
+.ice-home .section {
+  padding: 88px 0;
+}
+
+.ice-home .section--tint {
+  background: #fff;
+
+  border-block: 1px solid var(--line);
+}
+
+.ice-home .section__title {
+  text-align: center;
+
+  font-size: clamp(1.7rem, 3.5vw, 2.4rem);
+
+  margin-bottom: 48px;
+}
+
+.ice-home .section__title::after {
+  content: "";
+
+  display: block;
+
+  width: 48px;
+
+  height: 2px;
+
+  margin: 16px auto 0;
+
+  background: var(--gold);
+}
+
+.ice-home .grid {
+  display: grid;
+
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+
+  gap: 24px;
+}
+
+.ice-home .card {
+  background: #fff;
+
+  border: 1px solid var(--line);
+
+  border-radius: var(--radius);
+}
+
+.ice-home .section--tint .card {
+  background: var(--bg);
+}
+
+.ice-home .feature {
+  padding: 36px 28px;
+
+  text-align: center;
+}
+
+.ice-home .feature__icon {
+  display: inline-flex;
+
+  width: 60px;
+
+  height: 60px;
+
+  align-items: center;
+
+  justify-content: center;
+
+  margin-bottom: 20px;
+
+  border-radius: 16px;
+
+  background: #eaf4fd;
+
+  color: var(--primary);
+}
+
+.ice-home .feature h3 {
+  font-size: 1.25rem;
+
+  margin-bottom: 10px;
+}
+
+.ice-home .feature p,
+.ice-home .review p,
+.ice-home .post p {
+  color: var(--muted);
+
+  font-size: 0.95rem;
+}
+
+.ice-home .review {
+  padding: 28px;
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 16px;
+}
+
+.ice-home .stars {
+  display: flex;
+
+  gap: 2px;
+
+  color: var(--gold);
+}
+
+.ice-home .review p {
+  color: var(--text);
+
+  flex: 1;
+}
+
+.ice-home .review__author {
+  display: flex;
+
+  align-items: center;
+
+  gap: 12px;
+}
+
+.ice-home .review__author img {
+  width: 44px;
+
+  height: 44px;
+
+  border-radius: 50%;
+
+  object-fit: cover;
+}
+
+.ice-home .post {
+  overflow: hidden;
+}
+
+.ice-home .post img {
+  width: 100%;
+
+  aspect-ratio: 16 / 10;
+
+  object-fit: cover;
+}
+
+.ice-home .post__body {
+  padding: 24px;
+
+  display: grid;
+
+  gap: 8px;
+}
+
+.ice-home .post time {
+  font-size: 0.8rem;
+
+  color: var(--muted);
+}
+
+.ice-home .post h3 {
+  font-size: 1.2rem;
+}
+
+.ice-home .link {
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 6px;
+
+  margin-top: 8px;
+
+  font-weight: 600;
+
+  color: var(--primary);
+}
+
+.ice-home .link:hover {
+  color: var(--primary-dark);
+}
+
+/* Footer */
+
+.ice-home .footer {
+  background: var(--navy);
+
+  color: #b6c9dd;
+
+  padding-top: 64px;
+}
+
+.ice-home .footer__grid {
+  display: grid;
+
+  grid-template-columns: 1.5fr 1fr 1.4fr;
+
+  gap: 40px;
+}
+
+.ice-home .footer h4 {
+  color: #fff;
+
+  font-family: "Playfair Display", serif;
+
+  font-size: 1.15rem;
+
+  margin-bottom: 16px;
+}
+
+.ice-home .footer a,
+.ice-home .footer p {
+  display: block;
+
+  margin-bottom: 10px;
+
+  font-size: 0.95rem;
+}
+
+.ice-home .footer a:hover {
+  color: #fff;
+}
+
+.ice-home .footer svg {
+  display: inline;
+
+  vertical-align: -2px;
+
+  margin-right: 6px;
+
+  color: var(--gold);
+}
+
+.ice-home .footer__bottom {
+  margin-top: 48px;
+
+  padding: 20px;
+
+  text-align: center;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+
+  font-size: 0.85rem;
+
+  color: #8aa3bd;
+}
+
+@media (max-width: 860px) {
+  .ice-home .nav {
+    display: none;
+  }
+
+  .ice-home .search__grid,
+  .ice-home .footer__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ice-home .hero {
+    padding: 80px 20px 130px;
+  }
+}

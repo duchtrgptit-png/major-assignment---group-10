@@ -1,29 +1,74 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Plane, Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "../../stores/auth.store";
 
+interface LoginLocationState {
+  from?: string;
+  bookingDraft?: {
+    pax: Array<{
+      fullName: string;
+      dateOfBirth: string;
+      passportNumber: string;
+      ticketClass: "economy" | "business";
+    }>;
+    method: string;
+    step: number;
+  };
+}
+
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+
   const login = useAuthStore((state) => state.login);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
     e.preventDefault();
+
     setError("");
     setLoading(true);
 
     try {
-      await login(email, password);
-      navigate("/dashboard");
+      await login(email.trim(), password);
+
+      const user = useAuthStore.getState().user;
+      const state = location.state as LoginLocationState | null;
+
+      if (user?.role === "admin") {
+        // Admin luôn vào khu vực quản trị
+        navigate("/dashboard", { replace: true });
+      } else if (user?.role === "user") {
+        // Chỉ cho Customer quay lại đường dẫn Booking nội bộ
+        const from = state?.from;
+
+        if (typeof from === "string" && from.startsWith("/booking/")) {
+          navigate(from, {
+            replace: true,
+            state: {
+              bookingDraft: state?.bookingDraft,
+            },
+          });
+        } else {
+          navigate("/", { replace: true });
+        }
+      } else {
+        throw new Error("Không xác định được quyền tài khoản.");
+      }
     } catch (err: any) {
       setError(
-        err.response?.data?.message || "Đăng nhập thất bại. Vui lòng thử lại."
+        err.response?.data?.message ||
+          err.message ||
+          "Đăng nhập thất bại. Vui lòng thử lại."
       );
     } finally {
       setLoading(false);
@@ -43,7 +88,7 @@ const Login = () => {
           </h1>
 
           <p className="mt-2 text-sm text-gray-500">
-            Đăng nhập vào hệ thống quản lý
+            Đăng nhập vào hệ thống
           </p>
         </div>
 
@@ -83,7 +128,11 @@ const Login = () => {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
               >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                {showPassword ? (
+                  <EyeOff size={20} />
+                ) : (
+                  <Eye size={20} />
+                )}
               </button>
             </div>
           </div>

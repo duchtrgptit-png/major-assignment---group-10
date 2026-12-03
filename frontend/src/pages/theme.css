@@ -1,0 +1,114 @@
+/* Nút đổi giao diện + bảng màu tối. Import SAU home.css. */
+.ice-home .header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ice-home .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--text);
+  background: transparent;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.ice-home .theme-toggle:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.ice-home,
+.ice-home .header,
+.ice-home .card,
+.ice-home .search,
+.ice-home .field input {
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    border-color 0.25s;
+}
+
+/* Khi bật dark mode trên :root hoặc trực tiếp trên .ice-home */
+:root[data-theme="dark"] .ice-home,
+.ice-home[data-theme="dark"],
+[data-theme="dark"] .ice-home {
+  color-scheme: dark;
+  --bg: #0a1624;
+  --surface: #112238;
+  --tint: #16304d;
+  --text: #e3ecf5;
+  --muted: #9db2c7;
+  --line: #213a56;
+  background: var(--bg);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .ice-home :is(h1, h2, h3),
+.ice-home[data-theme="dark"] :is(h1, h2, h3),
+[data-theme="dark"] .ice-home :is(h1, h2, h3) {
+  color: #f2f7fc;
+}
+
+:root[data-theme="dark"] .ice-home .header,
+.ice-home[data-theme="dark"] .header,
+[data-theme="dark"] .ice-home .header {
+  background: rgba(10, 22, 36, 0.92);
+}
+
+:root[data-theme="dark"] .ice-home .card,
+:root[data-theme="dark"] .ice-home .search,
+:root[data-theme="dark"] .ice-home .section--tint,
+.ice-home[data-theme="dark"] .card,
+.ice-home[data-theme="dark"] .search,
+.ice-home[data-theme="dark"] .section--tint,
+[data-theme="dark"] .ice-home .card,
+[data-theme="dark"] .ice-home .search,
+[data-theme="dark"] .ice-home .section--tint {
+  background: var(--surface);
+}
+
+:root[data-theme="dark"] .ice-home .section--tint .card,
+.ice-home[data-theme="dark"] .section--tint .card,
+[data-theme="dark"] .ice-home .section--tint .card {
+  background: var(--bg);
+}
+
+:root[data-theme="dark"] .ice-home .search,
+.ice-home[data-theme="dark"] .search,
+[data-theme="dark"] .ice-home .search {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .ice-home .search__tabs,
+:root[data-theme="dark"] .ice-home .feature__icon,
+:root[data-theme="dark"] .ice-home .article-callout,
+.ice-home[data-theme="dark"] .search__tabs,
+.ice-home[data-theme="dark"] .feature__icon,
+.ice-home[data-theme="dark"] .article-callout,
+[data-theme="dark"] .ice-home .search__tabs,
+[data-theme="dark"] .ice-home .feature__icon,
+[data-theme="dark"] .ice-home .article-callout {
+  background: var(--tint);
+}
+
+:root[data-theme="dark"] .ice-home .field input,
+.ice-home[data-theme="dark"] .field input,
+[data-theme="dark"] .ice-home .field input {
+  background: #0d1c2e;
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .ice-home .article .lead,
+.ice-home[data-theme="dark"] .article .lead,
+[data-theme="dark"] .ice-home .article .lead {
+  color: #f2f7fc;
+}
