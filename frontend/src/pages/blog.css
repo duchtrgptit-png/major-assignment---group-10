@@ -1,0 +1,79 @@
+/* Trang bài viết blog - dùng chung biến màu trong index.css */
+.article-hero {
+  color: #fff;
+  text-align: center;
+  padding: 96px 20px;
+  background-size: cover;
+  background-position: center;
+}
+.article-hero__inner { max-width: 820px; margin: 0 auto; }
+.article-tag {
+  display: inline-block;
+  padding: 4px 14px;
+  margin-bottom: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+}
+.article-hero h1 {
+  color: #fff;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.article-meta {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 20px;
+  font-size: 0.9rem;
+  color: #e6eef7;
+}
+.article-meta span { display: inline-flex; align-items: center; gap: 6px; }
+
+.article {
+  width: min(760px, 100% - 40px);
+  margin: 0 auto;
+  padding: 56px 0 72px;
+}
+.article__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 32px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.article .lead { font-size: 1.2rem; color: var(--navy); }
+.article h2 { font-size: 1.7rem; margin: 44px 0 14px; }
+.article h3 { font-size: 1.25rem; margin: 32px 0 12px; }
+.article p { margin-bottom: 18px; font-size: 1.05rem; }
+.article ul { margin: 0 0 24px 22px; display: grid; gap: 8px; }
+.article figure { margin: 32px 0; }
+.article figure img { width: 100%; border-radius: var(--radius); }
+.article figcaption { margin-top: 10px; text-align: center; font-size: 0.9rem; color: var(--muted); }
+
+.article-callout {
+  margin: 32px 0;
+  padding: 24px 28px;
+  background: #eaf4fd;
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+}
+.article-callout h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.15rem; }
+.article-callout p { margin: 0; }
+
+.article-quote {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  font-style: italic;
+  text-align: center;
+  color: var(--muted);
+}
+
+.article-cta { text-align: center; padding: 72px 20px; background: var(--navy); color: #fff; }
+.article-cta h2 { color: #fff; margin-bottom: 12px; }
+.article-cta p { max-width: 520px; margin: 0 auto 28px; color: #b6c9dd; }

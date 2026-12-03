@@ -26,7 +26,6 @@ const menuItems = [
 function AdminSidebar() {
   return (
     <aside className="flex min-h-screen w-64 shrink-0 flex-col bg-[#111827] text-white">
-
       {/* Logo */}
       <div className="flex h-20 items-center gap-3 border-b border-gray-700 px-6">
         <div className="rounded-lg bg-[#2c94e9] p-2">
@@ -82,9 +81,7 @@ function AdminSidebar() {
       {/* Footer */}
       <div className="border-t border-gray-700 p-5">
         <p className="text-sm font-medium">Airline Booking System</p>
-        <p className="mt-1 text-xs text-gray-500">
-          Admin Panel
-        </p>
+        <p className="mt-1 text-xs text-gray-500">Admin Panel</p>
       </div>
     </aside>
   );

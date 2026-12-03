@@ -1,0 +1,39 @@
+/* Sáng/tối cho trang booking và ticket (chỉ áp dụng bên trong .bk) */
+.bk {
+  --card: #fff;
+}
+.bk .card,
+.bk .bp,
+.bk input,
+.bk select,
+.bk .btn.ghost {
+  background: var(--card);
+}
+.bk .path::after {
+  background: var(--card);
+}
+.bk .bp-stub {
+  background: var(--stub, linear-gradient(180deg, #f8fbff, #eef4ff));
+}
+
+:is([data-theme="dark"], .dark, .theme-dark, .dark-mode) .bk {
+  --bg: #0b1220;
+  --ink: #e5e7eb;
+  --mut: #94a3b8;
+  --line: #26334d;
+  --sky: #13264f;
+  --card: #111a2e;
+  --sh: 0 14px 36px -18px rgba(0, 0, 0, 0.8);
+  --stub: linear-gradient(180deg, #0f1a30, #0c1527);
+}
+:is([data-theme="dark"], .dark, .theme-dark, .dark-mode) .bk .air b {
+  color: var(--ink);
+}
+:is([data-theme="dark"], .dark, .theme-dark, .dark-mode) .bk .btn.ghost {
+  color: #8db2ff;
+  border-color: #8db2ff;
+}
+:is([data-theme="dark"], .dark, .theme-dark, .dark-mode) .bk input,
+:is([data-theme="dark"], .dark, .theme-dark, .dark-mode) .bk select {
+  color: var(--ink);
+}

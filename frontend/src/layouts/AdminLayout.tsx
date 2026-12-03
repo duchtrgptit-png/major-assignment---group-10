@@ -9,13 +9,11 @@ interface AdminLayoutProps {
 function AdminLayout({ children }: AdminLayoutProps) {
   return (
     <div className="flex min-h-screen bg-gray-100">
-
       {/* Sidebar */}
       <AdminSidebar />
 
       {/* Main Content */}
       <div className="min-w-0 flex-1">
-
         {/* Header */}
         <header className="flex h-20 items-center justify-between border-b bg-white px-6 md:px-8">
           <div>
@@ -47,7 +45,6 @@ function AdminLayout({ children }: AdminLayoutProps) {
         <main className="p-4 md:p-8">
           {children}
         </main>
-
       </div>
     </div>
   );
