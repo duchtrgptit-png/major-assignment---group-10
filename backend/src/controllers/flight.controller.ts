@@ -6,13 +6,53 @@ import Flight from "../models/flight.model.js";
 import Airline from "../models/airline.model.js";
 import Aircraft from "../models/aircraft.model.js";
 import Airport from "../models/airport.model.js";
+import Booking from "../models/booking.model.js";
 
-// Kiểm tra các document được tham chiếu có tồn tại không
+// ==========================================
+// HELPER: VALIDATE OBJECT ID
+// ==========================================
+
+const getValidId = (req: Request): string | null => {
+  const id: unknown = req.params.id;
+
+  if (typeof id !== "string") return null;
+  if (!mongoose.isValidObjectId(id)) return null;
+
+  return id;
+};
+
+// ==========================================
+// HELPER: PARSE DATE
+// ==========================================
+
+const parseFlightDate = (
+  value: unknown,
+  fallback: Date
+): Date => {
+  if (value === undefined) {
+    return new Date(fallback);
+  }
+
+  if (value instanceof Date) {
+    return new Date(value);
+  }
+
+  if (typeof value === "string" || typeof value === "number") {
+    return new Date(value);
+  }
+
+  return new Date(NaN);
+};
+
+// ==========================================
+// VALIDATE FLIGHT REFERENCES
+// ==========================================
+
 const validateFlightReferences = async (data: {
-  airlineId: string;
-  aircraftId: string;
-  departureAirportId: string;
-  arrivalAirportId: string;
+  airlineId: unknown;
+  aircraftId: unknown;
+  departureAirportId: unknown;
+  arrivalAirportId: unknown;
 }) => {
   const {
     airlineId,
@@ -21,10 +61,22 @@ const validateFlightReferences = async (data: {
     arrivalAirportId,
   } = data;
 
-  const ids = [airlineId, aircraftId, departureAirportId, arrivalAirportId];
+  const ids = [
+    airlineId,
+    aircraftId,
+    departureAirportId,
+    arrivalAirportId,
+  ];
 
-  if (!ids.every((id) => mongoose.isValidObjectId(id))) {
-    return { valid: false, message: "One or more IDs are invalid" };
+  if (
+    !ids.every(
+      (id) => typeof id === "string" && mongoose.isValidObjectId(id)
+    )
+  ) {
+    return {
+      valid: false as const,
+      message: "One or more IDs are invalid",
+    };
   }
 
   const [airline, aircraft, departureAirport, arrivalAirport] =
@@ -36,117 +88,201 @@ const validateFlightReferences = async (data: {
     ]);
 
   if (!airline) {
-    return { valid: false, message: "Airline not found" };
+    return { valid: false as const, message: "Airline not found" };
+  }
+
+  if (airline.status !== "active") {
+    return { valid: false as const, message: "Selected airline is inactive" };
   }
 
   if (!aircraft) {
-    return { valid: false, message: "Aircraft not found" };
+    return { valid: false as const, message: "Aircraft not found" };
+  }
+
+  if (aircraft.status !== "active") {
+    return { valid: false as const, message: "Selected aircraft is not active" };
   }
 
   if (!departureAirport) {
-    return { valid: false, message: "Departure airport not found" };
+    return {
+      valid: false as const,
+      message: "Departure airport not found",
+    };
+  }
+
+  if (departureAirport.status !== "active") {
+    return {
+      valid: false as const,
+      message: "Departure airport is inactive",
+    };
   }
 
   if (!arrivalAirport) {
-    return { valid: false, message: "Arrival airport not found" };
+    return {
+      valid: false as const,
+      message: "Arrival airport not found",
+    };
   }
 
-  if (departureAirportId === arrivalAirportId) {
+  if (arrivalAirport.status !== "active") {
     return {
-      valid: false,
+      valid: false as const,
+      message: "Arrival airport is inactive",
+    };
+  }
+
+  if (departureAirport._id.equals(arrivalAirport._id)) {
+    return {
+      valid: false as const,
       message: "Departure and arrival airports must be different",
     };
   }
 
-  if (aircraft.airlineId.toString() !== airlineId) {
+  if (!aircraft.airlineId.equals(airline._id)) {
     return {
-      valid: false,
+      valid: false as const,
       message: "Aircraft does not belong to the selected airline",
     };
   }
 
-  return { valid: true };
+  return { valid: true as const };
 };
-// Kiểm tra máy bay có bị trùng lịch bay không
+
+// ==========================================
+// CHECK AIRCRAFT SCHEDULE
+// ==========================================
+
 const checkAircraftSchedule = async (
   aircraftId: string,
   departureTime: Date,
   arrivalTime: Date,
   excludeFlightId?: string
 ) => {
-  const filter: any = {
-    aircraftId,
-    status: { $in: ["scheduled", "delayed"] },
-
-    // Kiểm tra hai chuyến bay có bị trùng thời gian không
-    departureTime: { $lt: arrivalTime },
-    arrivalTime: { $gt: departureTime },
+  const filter: Record<string, unknown> = {
+    aircraftId: new mongoose.Types.ObjectId(aircraftId),
+    status: {
+      $in: ["scheduled", "delayed"],
+    },
+    departureTime: {
+      $lt: arrivalTime,
+    },
+    arrivalTime: {
+      $gt: departureTime,
+    },
   };
 
-  // Khi cập nhật, bỏ qua chính chuyến bay đang sửa
   if (excludeFlightId) {
-    filter._id = { $ne: excludeFlightId };
+    filter._id = {
+      $ne: new mongoose.Types.ObjectId(excludeFlightId),
+    };
   }
 
-  const existingFlight = await Flight.findOne(filter);
-
-  return existingFlight;
+  return Flight.findOne(filter);
 };
-// CREATE
+
+// ==========================================
+// CREATE FLIGHT
+// ==========================================
+
 export const createFlight = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    // 1. Kiểm tra các ID tham chiếu có hợp lệ không
-const referenceResult = await validateFlightReferences(req.body);
-if (!referenceResult.valid) {
-  res.status(400).json({ success: false, message: referenceResult.message });
-  return;
-}
+    const {
+      flightNumber,
+      airlineId,
+      aircraftId,
+      departureAirportId,
+      arrivalAirportId,
+      departureTime,
+      arrivalTime,
+      economyPrice,
+      businessPrice,
+      status,
+    } = req.body;
 
-// 2. Kiểm tra trùng lịch bay
-const conflict = await checkAircraftSchedule(
-  req.body.aircraftId,
-  new Date(req.body.departureTime),
-  new Date(req.body.arrivalTime)
-);
+    const referenceResult = await validateFlightReferences({
+      airlineId,
+      aircraftId,
+      departureAirportId,
+      arrivalAirportId,
+    });
 
-// 3. Nếu máy bay đã có chuyến bay trùng lịch
-if (conflict) {
-  res.status(409).json({
-    success: false,
-    message: "Aircraft already has a flight scheduled during this time",
-    conflictFlight: conflict.flightNumber,
-  });
-  return;
-}
+    if (!referenceResult.valid) {
+      res.status(400).json({
+        success: false,
+        message: referenceResult.message,
+      });
+      return;
+    }
 
-// 4. Nếu không trùng lịch thì tạo chuyến bay
-const flight = await Flight.create(req.body);
+    const departure = parseFlightDate(departureTime, new Date());
+    const arrival = parseFlightDate(arrivalTime, new Date());
 
-res.status(201).json({
-  success: true,
-  message: "Flight created successfully",
-  data: flight,
-});
+    if (
+      Number.isNaN(departure.getTime()) ||
+      Number.isNaN(arrival.getTime()) ||
+      arrival <= departure
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Arrival time must be after departure time",
+      });
+      return;
+    }
+
+    const conflict = await checkAircraftSchedule(
+      aircraftId,
+      departure,
+      arrival
+    );
+
+    if (conflict) {
+      res.status(409).json({
+        success: false,
+        message: "Aircraft already has a flight scheduled during this time",
+        conflictFlight: conflict.flightNumber,
+      });
+      return;
+    }
+
+    const flight = await Flight.create({
+      flightNumber,
+      airlineId,
+      aircraftId,
+      departureAirportId,
+      arrivalAirportId,
+      departureTime: departure,
+      arrivalTime: arrival,
+      economyPrice,
+      businessPrice,
+      status,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Flight created successfully",
+      data: flight,
+    });
   } catch (error) {
     next(error);
   }
 };
 
+// ==========================================
+// GET ALL FLIGHTS
+// ==========================================
 
-
-
-// READ ALL - SEARCH, FILTER & PAGINATION
 export const getAllFlights = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const filter: any = {};
+    // Không sử dụng mongoose.FilterQuery
+    const filter: Record<string, unknown> = {};
 
     const {
       departureAirportId,
@@ -155,9 +291,15 @@ export const getAllFlights = async (
       status,
       flightNumber,
       airlineId,
+      minPrice,
+      maxPrice,
+      minBusinessPrice,
+      maxBusinessPrice,
+      departureFrom,
+      departureTo,
     } = req.query;
 
-    // 1. Filter by departure airport
+    // Departure airport
     if (typeof departureAirportId === "string") {
       if (!mongoose.isValidObjectId(departureAirportId)) {
         res.status(400).json({
@@ -167,10 +309,12 @@ export const getAllFlights = async (
         return;
       }
 
-      filter.departureAirportId = departureAirportId;
+      filter.departureAirportId = new mongoose.Types.ObjectId(
+        departureAirportId
+      );
     }
 
-    // 2. Filter by arrival airport
+    // Arrival airport
     if (typeof arrivalAirportId === "string") {
       if (!mongoose.isValidObjectId(arrivalAirportId)) {
         res.status(400).json({
@@ -180,17 +324,19 @@ export const getAllFlights = async (
         return;
       }
 
-      filter.arrivalAirportId = arrivalAirportId;
+      filter.arrivalAirportId = new mongoose.Types.ObjectId(
+        arrivalAirportId
+      );
     }
 
-    // 3. Filter by departure date
+    // Departure date
     if (typeof date === "string") {
       const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
       const startDate = new Date(`${date}T00:00:00.000Z`);
 
       if (
         !validDate ||
-        isNaN(startDate.getTime()) ||
+        Number.isNaN(startDate.getTime()) ||
         startDate.toISOString().slice(0, 10) !== date
       ) {
         res.status(400).json({
@@ -209,7 +355,7 @@ export const getAllFlights = async (
       };
     }
 
-    // 4. Filter by status
+    // Status
     if (typeof status === "string") {
       const allowedStatuses = [
         "scheduled",
@@ -229,7 +375,7 @@ export const getAllFlights = async (
       filter.status = status;
     }
 
-    // 5. Search by flight number
+    // Flight number
     if (typeof flightNumber === "string" && flightNumber.trim()) {
       const keyword = flightNumber.trim().replace(
         /[.*+?^${}()|[\]\\]/g,
@@ -242,150 +388,133 @@ export const getAllFlights = async (
       };
     }
 
-  // Lọc theo hãng hàng không
-  if (airlineId) {
-    if (!mongoose.isValidObjectId(airlineId)) {
-      res.status(400).json({
-        success: false,
-        message: "Invalid airline ID",
-      });
-      return;
+    // Airline
+    if (typeof airlineId === "string") {
+      if (!mongoose.isValidObjectId(airlineId)) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid airline ID",
+        });
+        return;
+      }
+
+      filter.airlineId = new mongoose.Types.ObjectId(airlineId);
     }
 
-    filter.airlineId = airlineId;
-}
+    // Economy price
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      const min = minPrice !== undefined ? Number(minPrice) : 0;
+      const max = maxPrice !== undefined ? Number(maxPrice) : Infinity;
 
-  // Lọc theo khoảng giá vé phổ thông
-const { minPrice, maxPrice } = req.query;
+      if (
+        !Number.isFinite(min) ||
+        min < 0 ||
+        (maxPrice !== undefined && (!Number.isFinite(max) || max < 0))
+      ) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid price range",
+        });
+        return;
+      }
 
-if (minPrice !== undefined || maxPrice !== undefined) {
-  const min = minPrice !== undefined ? Number(minPrice) : 0;
-  const max = maxPrice !== undefined ? Number(maxPrice) : Infinity;
+      if (min > max) {
+        res.status(400).json({
+          success: false,
+          message: "minPrice cannot be greater than maxPrice",
+        });
+        return;
+      }
 
-  // Kiểm tra giá vé hợp lệ
-  if (
-    !Number.isFinite(min) ||
-    min < 0 ||
-    (maxPrice !== undefined && (!Number.isFinite(max) || max < 0))
-  ) {
-    res.status(400).json({
-      success: false,
-      message: "Invalid price range",
-    });
-    return;
-  }
+      filter.economyPrice = {
+        $gte: min,
+        ...(maxPrice !== undefined && { $lte: max }),
+      };
+    }
 
-  // Kiểm tra giá thấp nhất không được lớn hơn giá cao nhất
-  if (min > max) {
-    res.status(400).json({
-      success: false,
-      message: "minPrice cannot be greater than maxPrice",
-    });
-    return;
-  }
+    // Business price
+    if (
+      minBusinessPrice !== undefined ||
+      maxBusinessPrice !== undefined
+    ) {
+      const min =
+        minBusinessPrice !== undefined ? Number(minBusinessPrice) : 0;
 
-  filter.economyPrice = {
-    $gte: min,
-    ...(maxPrice !== undefined && { $lte: max }),
-  };
-}
+      const max =
+        maxBusinessPrice !== undefined
+          ? Number(maxBusinessPrice)
+          : Infinity;
 
-// Lọc theo khoảng giá vé Thương gia
-const { minBusinessPrice, maxBusinessPrice } = req.query;
+      if (
+        !Number.isFinite(min) ||
+        min < 0 ||
+        (maxBusinessPrice !== undefined && (!Number.isFinite(max) || max < 0))
+      ) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid business price range",
+        });
+        return;
+      }
 
-if (
-  minBusinessPrice !== undefined ||
-  maxBusinessPrice !== undefined
-) {
-  const min =
-    minBusinessPrice !== undefined
-      ? Number(minBusinessPrice)
-      : 0;
+      if (min > max) {
+        res.status(400).json({
+          success: false,
+          message: "minBusinessPrice cannot be greater than maxBusinessPrice",
+        });
+        return;
+      }
 
-  const max =
-    maxBusinessPrice !== undefined
-      ? Number(maxBusinessPrice)
-      : Infinity;
+      filter.businessPrice = {
+        $gte: min,
+        ...(maxBusinessPrice !== undefined && { $lte: max }),
+      };
+    }
 
-  // Kiểm tra giá vé hợp lệ
-  if (
-    !Number.isFinite(min) ||
-    min < 0 ||
-    (maxBusinessPrice !== undefined &&
-      (!Number.isFinite(max) || max < 0))
-  ) {
-    res.status(400).json({
-      success: false,
-      message: "Invalid business price range",
-    });
-    return;
-  }
+    // Departure time range
+    if (departureFrom !== undefined || departureTo !== undefined) {
+      const from =
+        typeof departureFrom === "string"
+          ? new Date(departureFrom)
+          : undefined;
 
-  // Kiểm tra giá thấp nhất không lớn hơn giá cao nhất
-  if (min > max) {
-    res.status(400).json({
-      success: false,
-      message: "minBusinessPrice cannot be greater than maxBusinessPrice",
-    });
-    return;
-  }
+      const to =
+        typeof departureTo === "string"
+          ? new Date(departureTo)
+          : undefined;
 
-  filter.businessPrice = {
-    $gte: min,
-    ...(maxBusinessPrice !== undefined && { $lte: max }),
-  };
-}
+      if (
+        (departureFrom !== undefined &&
+          (!from || Number.isNaN(from.getTime()))) ||
+        (departureTo !== undefined &&
+          (!to || Number.isNaN(to.getTime())))
+      ) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid departure time format",
+        });
+        return;
+      }
 
-// Lọc theo khoảng thời gian khởi hành
-const { departureFrom, departureTo } = req.query;
+      if (from && to && from > to) {
+        res.status(400).json({
+          success: false,
+          message: "departureFrom cannot be greater than departureTo",
+        });
+        return;
+      }
 
-if (departureFrom !== undefined || departureTo !== undefined) {
-  // Chuyển thời gian thành Date
-  const from =
-    typeof departureFrom === "string"
-      ? new Date(departureFrom)
-      : undefined;
+      filter.departureTime = {
+        ...(typeof filter.departureTime === "object" &&
+        filter.departureTime !== null
+          ? filter.departureTime
+          : {}),
+        ...(from && { $gte: from }),
+        ...(to && { $lte: to }),
+      };
+    }
 
-  const to =
-    typeof departureTo === "string"
-      ? new Date(departureTo)
-      : undefined;
-
-  // Kiểm tra định dạng thời gian
-  if (
-    (departureFrom !== undefined &&
-      (!from || Number.isNaN(from.getTime()))) ||
-    (departureTo !== undefined &&
-      (!to || Number.isNaN(to.getTime())))
-  ) {
-    res.status(400).json({
-      success: false,
-      message: "Invalid departure time format",
-    });
-    return;
-  }
-
-  // Kiểm tra thời gian bắt đầu không lớn hơn thời gian kết thúc
-  if (from && to && from > to) {
-    res.status(400).json({
-      success: false,
-      message: "departureFrom cannot be greater than departureTo",
-    });
-    return;
-  }
-
-  // Thêm điều kiện vào bộ lọc
-  filter.departureTime = {
-    ...filter.departureTime,
-    ...(from && { $gte: from }),
-    ...(to && { $lte: to }),
-  };
-}
-
-
-
-
-    // 6. Pagination
+    // Pagination
     const page = Number(req.query.page ?? 1);
     const limit = Number(req.query.limit ?? 10);
 
@@ -405,43 +534,45 @@ if (departureFrom !== undefined || departureTo !== undefined) {
 
     const skip = (page - 1) * limit;
 
-    // Lấy thông tin sắp xếp từ query
-const sortBy = req.query.sortBy as string || "departureTime";
-const order = req.query.order as string || "asc";
+    // Sorting
+    const sortBy =
+      typeof req.query.sortBy === "string"
+        ? req.query.sortBy
+        : "departureTime";
 
-// Các trường được phép sắp xếp
-const allowedSortFields = [
-  "departureTime",
-  "economyPrice",
-  "businessPrice",
-];
+    const order =
+      typeof req.query.order === "string"
+        ? req.query.order
+        : "asc";
 
-// Kiểm tra trường sắp xếp hợp lệ
-if (!allowedSortFields.includes(sortBy)) {
-  res.status(400).json({
-    success: false,
-    message: "Invalid sortBy field",
-  });
-  return;
-}
+    const allowedSortFields = [
+      "departureTime",
+      "economyPrice",
+      "businessPrice",
+    ];
 
-// Kiểm tra thứ tự sắp xếp
-if (!["asc", "desc"].includes(order)) {
-  res.status(400).json({
-    success: false,
-    message: "Order must be asc or desc",
-  });
-  return;
-}
+    if (!allowedSortFields.includes(sortBy)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid sortBy field",
+      });
+      return;
+    }
 
-// Chuyển asc thành 1, desc thành -1
-const sortOrder: 1 | -1 = order === "asc" ? 1 : -1;
+    if (!["asc", "desc"].includes(order)) {
+      res.status(400).json({
+        success: false,
+        message: "Order must be asc or desc",
+      });
+      return;
+    }
 
-const sortOptions: Record<string, 1 | -1> = {
-  [sortBy]: sortOrder,
-};
+    const sortOrder: 1 | -1 = order === "asc" ? 1 : -1;
 
-    // 7. Get flights and total count
+    const sortOptions: Record<string, 1 | -1> = {
+      [sortBy]: sortOrder,
+    };
+
     const [flights, total] = await Promise.all([
       Flight.find(filter)
         .populate("airlineId", "name code")
@@ -455,7 +586,6 @@ const sortOptions: Record<string, 1 | -1> = {
       Flight.countDocuments(filter),
     ]);
 
-    // 8. Response
     res.status(200).json({
       success: true,
       count: flights.length,
@@ -470,16 +600,19 @@ const sortOptions: Record<string, 1 | -1> = {
   }
 };
 
-// READ ONE
+// ==========================================
+// GET FLIGHT BY ID
+// ==========================================
+
 export const getFlightById = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid flight ID",
@@ -510,16 +643,19 @@ export const getFlightById = async (
   }
 };
 
-// UPDATE
+// ==========================================
+// UPDATE FLIGHT
+// ==========================================
+
 export const updateFlight = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid flight ID",
@@ -537,19 +673,42 @@ export const updateFlight = async (
       return;
     }
 
-    // Kết hợp dữ liệu cũ và dữ liệu mới để kiểm tra quan hệ
-    const updatedData = {
-      airlineId: String(req.body.airlineId ?? existingFlight.airlineId),
-      aircraftId: String(req.body.aircraftId ?? existingFlight.aircraftId),
-      departureAirportId: String(
-        req.body.departureAirportId ?? existingFlight.departureAirportId
-      ),
-      arrivalAirportId: String(
-        req.body.arrivalAirportId ?? existingFlight.arrivalAirportId
-      ),
-    };
+    const allowedFields = [
+      "flightNumber",
+      "airlineId",
+      "aircraftId",
+      "departureAirportId",
+      "arrivalAirportId",
+      "departureTime",
+      "arrivalTime",
+      "economyPrice",
+      "businessPrice",
+      "status",
+    ] as const;
 
-    const referenceResult = await validateFlightReferences(updatedData);
+    const updateData: Record<string, unknown> = {};
+
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
+
+    const referenceResult = await validateFlightReferences({
+      airlineId:
+        updateData.airlineId ?? existingFlight.airlineId.toString(),
+
+      aircraftId:
+        updateData.aircraftId ?? existingFlight.aircraftId.toString(),
+
+      departureAirportId:
+        updateData.departureAirportId ??
+        existingFlight.departureAirportId.toString(),
+
+      arrivalAirportId:
+        updateData.arrivalAirportId ??
+        existingFlight.arrivalAirportId.toString(),
+    });
 
     if (!referenceResult.valid) {
       res.status(400).json({
@@ -559,32 +718,76 @@ export const updateFlight = async (
       return;
     }
 
-        // Kết hợp thời gian cũ và mới
-    const updatedDepartureTime = new Date(
-      req.body.departureTime ?? existingFlight.departureTime
-    );
-    
-    const updatedArrivalTime = new Date(
-      req.body.arrivalTime ?? existingFlight.arrivalTime
+    const departureTime = parseFlightDate(
+      updateData.departureTime,
+      existingFlight.departureTime
     );
 
-    const updatedStatus = req.body.status ?? existingFlight.status;
+    const arrivalTime = parseFlightDate(
+      updateData.arrivalTime,
+      existingFlight.arrivalTime
+    );
 
-    if (updatedArrivalTime <= updatedDepartureTime) {
-  res.status(400).json({
-    success: false,
-    message: "Arrival time must be after departure time",
-  });
-  return;
-}
+    if (
+      Number.isNaN(departureTime.getTime()) ||
+      Number.isNaN(arrivalTime.getTime()) ||
+      arrivalTime <= departureTime
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Arrival time must be after departure time",
+      });
+      return;
+    }
 
-    // Chỉ kiểm tra nếu chuyến bay đang hoạt động
-    if (["scheduled", "delayed"].includes(updatedStatus)) {
+    // Validate prices
+    for (const field of ["economyPrice", "businessPrice"] as const) {
+      const price = updateData[field];
+
+      if (
+        price !== undefined &&
+        (typeof price !== "number" ||
+          !Number.isFinite(price) ||
+          price < 0)
+      ) {
+        res.status(400).json({
+          success: false,
+          message: `${field} must be a valid non-negative number`,
+        });
+        return;
+      }
+    }
+
+    const aircraftId =
+      typeof updateData.aircraftId === "string"
+        ? updateData.aircraftId
+        : existingFlight.aircraftId.toString();
+
+    const updatedStatus =
+      updateData.status ?? existingFlight.status;
+
+    if (
+      updatedStatus !== "scheduled" &&
+      updatedStatus !== "delayed" &&
+      updatedStatus !== "cancelled" &&
+      updatedStatus !== "completed"
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid flight status",
+      });
+      return;
+    }
+
+    if (
+      updatedStatus === "scheduled" ||
+      updatedStatus === "delayed"
+    ) {
       const conflict = await checkAircraftSchedule(
-        updatedData.aircraftId,
-        updatedDepartureTime,
-        updatedArrivalTime,
-        String(id) // Bỏ qua chính chuyến bay đang cập nhật
+        aircraftId,
+        departureTime,
+        arrivalTime,
+        id
       );
 
       if (conflict) {
@@ -597,43 +800,21 @@ export const updateFlight = async (
       }
     }
 
-    const flight = await Flight.findByIdAndUpdate(id, req.body, {
-      new: true,
-      runValidators: true,
-    })
+    updateData.departureTime = departureTime;
+    updateData.arrivalTime = arrivalTime;
+
+    const flight = await Flight.findByIdAndUpdate(
+      id,
+      { $set: updateData },
+      {
+        new: true,
+        runValidators: true,
+      }
+    )
       .populate("airlineId", "name code")
       .populate("aircraftId", "aircraftCode model manufacturer")
       .populate("departureAirportId", "name code city")
       .populate("arrivalAirportId", "name code city");
-
-    res.status(200).json({
-      success: true,
-      message: "Flight updated successfully",
-      data: flight,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// DELETE
-export const deleteFlight = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const { id } = req.params;
-
-    if (!mongoose.isValidObjectId(id)) {
-      res.status(400).json({
-        success: false,
-        message: "Invalid flight ID",
-      });
-      return;
-    }
-
-    const flight = await Flight.findByIdAndDelete(id);
 
     if (!flight) {
       res.status(404).json({
@@ -645,7 +826,177 @@ export const deleteFlight = async (
 
     res.status(200).json({
       success: true,
+      message: "Flight updated successfully",
+      data: flight,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ==========================================
+// DELETE FLIGHT
+// ==========================================
+
+export const deleteFlight = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const id = getValidId(req);
+
+    if (!id) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid flight ID",
+      });
+      return;
+    }
+
+    const flight = await Flight.findById(id);
+
+    if (!flight) {
+      res.status(404).json({
+        success: false,
+        message: "Flight not found",
+      });
+      return;
+    }
+
+    const hasBookings = await Booking.exists({
+      flightId: flight._id,
+    });
+
+    if (hasBookings) {
+      res.status(409).json({
+        success: false,
+        message: "Cannot delete flight because it has existing bookings",
+      });
+      return;
+    }
+
+    await Flight.findByIdAndDelete(id);
+
+    res.status(200).json({
+      success: true,
       message: "Flight deleted successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ==========================================
+// CUSTOMER: SEARCH FLIGHTS
+// ==========================================
+
+export const searchFlights = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const from =
+      typeof req.query.from === "string"
+        ? req.query.from.trim().toUpperCase()
+        : "";
+
+    const to =
+      typeof req.query.to === "string"
+        ? req.query.to.trim().toUpperCase()
+        : "";
+
+    const date =
+      typeof req.query.date === "string"
+        ? req.query.date.trim()
+        : "";
+
+    if (!from || !to || !date) {
+      res.status(400).json({
+        success: false,
+        message:
+          "Departure airport, arrival airport and date are required",
+      });
+      return;
+    }
+
+    if (!/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to)) {
+      res.status(400).json({
+        success: false,
+        message: "Airport codes must contain exactly 3 letters",
+      });
+      return;
+    }
+
+    if (from === to) {
+      res.status(400).json({
+        success: false,
+        message: "Departure and arrival airports must be different",
+      });
+      return;
+    }
+
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+    const startDate = new Date(`${date}T00:00:00.000Z`);
+
+    if (
+      !validDate ||
+      Number.isNaN(startDate.getTime()) ||
+      startDate.toISOString().slice(0, 10) !== date
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid date. Use YYYY-MM-DD",
+      });
+      return;
+    }
+
+    const endDate = new Date(startDate);
+    endDate.setUTCDate(endDate.getUTCDate() + 1);
+
+    const [departureAirport, arrivalAirport] = await Promise.all([
+      Airport.findOne({
+        code: from,
+        status: "active",
+      }),
+
+      Airport.findOne({
+        code: to,
+        status: "active",
+      }),
+    ]);
+
+    if (!departureAirport || !arrivalAirport) {
+      res.status(404).json({
+        success: false,
+        message:
+          "Departure or arrival airport was not found or is inactive",
+      });
+      return;
+    }
+
+    const flights = await Flight.find({
+      departureAirportId: departureAirport._id,
+      arrivalAirportId: arrivalAirport._id,
+      departureTime: {
+        $gte: startDate,
+        $lt: endDate,
+      },
+      status: {
+        $in: ["scheduled", "delayed"],
+      },
+    })
+      .populate("airlineId", "name code logo")
+      .populate("aircraftId", "aircraftCode model manufacturer")
+      .populate("departureAirportId", "name code city country")
+      .populate("arrivalAirportId", "name code city country")
+      .sort({ departureTime: 1 });
+
+    res.status(200).json({
+      success: true,
+      count: flights.length,
+      data: flights,
     });
   } catch (error) {
     next(error);

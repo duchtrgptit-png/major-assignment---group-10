@@ -114,7 +114,7 @@ export default function Dashboard() {
     },
     {
       title: "Tổng doanh thu",
-      value: formatCurrency(stats.payments.totalRevenue),
+      value: formatCurrency(stats.payments.totalSuccessfulPayments),
       description: "Chỉ tính giao dịch thành công",
       icon: TrendingUp,
       color: "bg-orange-100 text-orange-600",

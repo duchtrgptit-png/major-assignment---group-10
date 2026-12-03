@@ -1,5 +1,6 @@
 
 import { Router } from "express";
+
 import {
   createAirline,
   getAllAirlines,
@@ -8,12 +9,26 @@ import {
   deleteAirline,
 } from "../controllers/airline.controller.js";
 
+import {
+  requireUser,
+  requireAdmin,
+} from "../middlewares/auth.middleware.js";
+
 const router = Router();
 
-router.post("/", createAirline);
+// PUBLIC - Xem danh sách hãng hàng không
 router.get("/", getAllAirlines);
+
+// PUBLIC - Xem chi tiết hãng hàng không
 router.get("/:id", getAirlineById);
-router.put("/:id", updateAirline);
-router.delete("/:id", deleteAirline);
+
+// ADMIN - Tạo hãng hàng không
+router.post("/", requireUser, requireAdmin, createAirline);
+
+// ADMIN - Cập nhật hãng hàng không
+router.put("/:id", requireUser, requireAdmin, updateAirline);
+
+// ADMIN - Xóa hãng hàng không
+router.delete("/:id", requireUser, requireAdmin, deleteAirline);
 
 export default router;

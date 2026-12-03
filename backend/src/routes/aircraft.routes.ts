@@ -1,5 +1,6 @@
 
 import { Router } from "express";
+
 import {
   createAircraft,
   getAllAircrafts,
@@ -8,12 +9,26 @@ import {
   deleteAircraft,
 } from "../controllers/aircraft.controller.js";
 
+import {
+  requireUser,
+  requireAdmin,
+} from "../middlewares/auth.middleware.js";
+
 const router = Router();
 
-router.post("/", createAircraft);
+// PUBLIC - Xem danh sách máy bay
 router.get("/", getAllAircrafts);
+
+// PUBLIC - Xem chi tiết máy bay
 router.get("/:id", getAircraftById);
-router.put("/:id", updateAircraft);
-router.delete("/:id", deleteAircraft);
+
+// ADMIN - Tạo máy bay
+router.post("/", requireUser, requireAdmin, createAircraft);
+
+// ADMIN - Cập nhật máy bay
+router.put("/:id", requireUser, requireAdmin, updateAircraft);
+
+// ADMIN - Xóa máy bay
+router.delete("/:id", requireUser, requireAdmin, deleteAircraft);
 
 export default router;

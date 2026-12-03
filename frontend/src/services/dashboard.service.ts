@@ -20,7 +20,7 @@ export interface DashboardStats {
     success: number;
     failed: number;
     pending: number;
-    totalRevenue: number;
+    totalSuccessfulPayments: number;
   };
 
   recentPayments: {

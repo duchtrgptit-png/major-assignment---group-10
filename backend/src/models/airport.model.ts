@@ -1,5 +1,9 @@
 
-import mongoose, { Schema, Document } from "mongoose";
+import mongoose, { Schema, Types, Document } from "mongoose";
+
+// ==========================================
+// AIRPORT INTERFACE
+// ==========================================
 
 export interface IAirport extends Document {
   name: string;
@@ -11,6 +15,10 @@ export interface IAirport extends Document {
   createdAt: Date;
   updatedAt: Date;
 }
+
+// ==========================================
+// AIRPORT SCHEMA
+// ==========================================
 
 const airportSchema = new Schema<IAirport>(
   {
@@ -59,11 +67,14 @@ const airportSchema = new Schema<IAirport>(
   }
 );
 
+// ==========================================
+// AIRPORT MODEL
+// ==========================================
+
 const Airport = mongoose.model<IAirport>(
   "Airport",
   airportSchema,
   "Airports"
-
 );
 
 export default Airport;
