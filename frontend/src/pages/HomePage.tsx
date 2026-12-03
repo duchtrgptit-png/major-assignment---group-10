@@ -2,7 +2,7 @@ import "./theme.css";
 import "./home.css";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Plane,
   Zap,
@@ -196,8 +196,13 @@ function SearchCard({ onSearch }: { onSearch: (p: SearchParams) => void }) {
 }
 
 export default function HomePage() {
-  // TODO: chuyển sang trang kết quả / gọi API GET /api/flights khi làm phần đặt vé
-  const handleSearch = (p: SearchParams) => console.log("Tìm chuyến bay:", p);
+  const navigate = useNavigate();
+
+  // Chuyển sang trang kết quả tìm kiếm chuyến bay (/search)
+  const handleSearch = (p: SearchParams) =>
+    navigate(
+      `/search?from=${encodeURIComponent(p.from)}&to=${encodeURIComponent(p.to)}&date=${p.date}&pax=1&class=${p.ticketClass}`,
+    );
 
   return (
     <div className="ice-home">

@@ -1,16 +1,19 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import AdminLayout from "./layouts/AdminLayout";
+// [TẠM TẮT ADMIN] import AdminLayout from "./layouts/AdminLayout";
 import HomePage from "./pages/HomePage";
 import BlogPostPage from "./pages/BlogPost";
+import BookingPage from "./pages/BookingPage";
+import TicketPage from "./pages/TicketPage";
+import FlightSearchPage from "./pages/FlightSearchPage";
 
-import FlightList from "./pages/flights/FlightList";
-import AirlineList from "./pages/airlines/AirlineList";
-import AircraftList from "./pages/aircrafts/AircraftList";
-import AirportList from "./pages/airports/AirportList";
+// [TẠM TẮT ADMIN] import FlightList from "./pages/flights/FlightList";
+// [TẠM TẮT ADMIN] import AirlineList from "./pages/airlines/AirlineList";
+// [TẠM TẮT ADMIN] import AircraftList from "./pages/aircrafts/AircraftList";
+// [TẠM TẮT ADMIN] import AirportList from "./pages/airports/AirportList";
 import Login from "./pages/auth/Login";
-import UserList from "./pages/users/UserList";
-import Dashboard from "./pages/dashboard/Dashboard";
+// [TẠM TẮT ADMIN] import UserList from "./pages/users/UserList";
+// [TẠM TẮT ADMIN] import Dashboard from "./pages/dashboard/Dashboard";
 
 import { useAuthStore } from "./stores/auth.store";
 import Register from "./pages/auth/Register";
@@ -72,8 +75,8 @@ function App() {
           }
         />
 
-        {/* Trang quản lý chuyến bay */}
-        <Route
+        {/* [TẠM TẮT ADMIN] Trang quản lý chuyến bay */}
+        {/* <Route
           path="/flights"
           element={
             <RequireAdmin>
@@ -82,10 +85,10 @@ function App() {
               </AdminLayout>
             </RequireAdmin>
           }
-        />
+        /> */}
 
-        {/* Trang Dashboard */}
-        <Route
+        {/* [TẠM TẮT ADMIN] Trang Dashboard */}
+        {/* <Route
           path="/dashboard"
           element={
             <RequireAdmin>
@@ -94,10 +97,10 @@ function App() {
               </AdminLayout>
             </RequireAdmin>
           }
-        />
+        /> */}
 
-        {/* Quản lý hãng hàng không */}
-        <Route
+        {/* [TẠM TẮT ADMIN] Quản lý hãng hàng không */}
+        {/* <Route
           path="/airlines"
           element={
             <RequireAdmin>
@@ -106,10 +109,10 @@ function App() {
               </AdminLayout>
             </RequireAdmin>
           }
-        />
+        /> */}
 
-        {/* Quản lý máy bay */}
-        <Route
+        {/* [TẠM TẮT ADMIN] Quản lý máy bay */}
+        {/* <Route
           path="/aircrafts"
           element={
             <RequireAdmin>
@@ -118,10 +121,10 @@ function App() {
               </AdminLayout>
             </RequireAdmin>
           }
-        />
+        /> */}
 
-        {/* Quản lý sân bay */}
-        <Route
+        {/* [TẠM TẮT ADMIN] Quản lý sân bay */}
+        {/* <Route
           path="/airports"
           element={
             <RequireAdmin>
@@ -130,10 +133,10 @@ function App() {
               </AdminLayout>
             </RequireAdmin>
           }
-        />
+        /> */}
 
-        {/* Quản lý người dùng */}
-        <Route
+        {/* [TẠM TẮT ADMIN] Quản lý người dùng */}
+        {/* <Route
           path="/users"
           element={
             <RequireAdmin>
@@ -142,12 +145,15 @@ function App() {
               </AdminLayout>
             </RequireAdmin>
           }
-        />
+        /> */}
 
         {/* Trang mặc định */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
         <Route path="/blog/:slug" element={<BlogPostPage />} />
+        <Route path="/booking/:flightId" element={<BookingPage />} />
+        <Route path="/ticket/:bookingId" element={<TicketPage />} />
+        <Route path="/search" element={<FlightSearchPage />} />
       </Routes>
     </BrowserRouter>
   );
