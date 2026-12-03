@@ -1,20 +1,31 @@
 
-import mongoose, { Schema, Types } from "mongoose";
+import mongoose, { Schema, Types, Document } from "mongoose";
 
-export interface IAircraft extends Document {
+// ==========================================
+// AIRCRAFT INTERFACE
+// ==========================================
+
+export interface IAircraft extends Omit<Document, "model"> {
   airlineId: Types.ObjectId;
   aircraftCode: string;
   model: string;
   manufacturer: string;
   totalSeats: number;
+
   seatConfiguration: {
     economy: number;
     business: number;
   };
+
   status: "active" | "maintenance" | "inactive";
+
   createdAt: Date;
   updatedAt: Date;
 }
+
+// ==========================================
+// AIRCRAFT SCHEMA
+// ==========================================
 
 const aircraftSchema = new Schema<IAircraft>(
   {
@@ -56,6 +67,7 @@ const aircraftSchema = new Schema<IAircraft>(
         required: true,
         min: 0,
       },
+
       business: {
         type: Number,
         required: true,
@@ -74,7 +86,10 @@ const aircraftSchema = new Schema<IAircraft>(
   }
 );
 
-// Kiểm tra tổng số ghế có khớp với cấu hình không
+// ==========================================
+// VALIDATE SEAT CONFIGURATION
+// ==========================================
+
 aircraftSchema.pre("validate", function () {
   if (
     this.seatConfiguration &&
@@ -88,6 +103,10 @@ aircraftSchema.pre("validate", function () {
     );
   }
 });
+
+// ==========================================
+// AIRCRAFT MODEL
+// ==========================================
 
 const Aircraft = mongoose.model<IAircraft>(
   "Aircraft",

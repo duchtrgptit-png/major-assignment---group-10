@@ -1,19 +1,50 @@
 
 import type { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
+
 import Aircraft from "../models/aircraft.model.js";
 import Airline from "../models/airline.model.js";
+import Flight from "../models/flight.model.js";
 
-// CREATE
+// Lấy và kiểm tra ID từ URL
+const getValidId = (req: Request): string | null => {
+  const id: unknown = req.params.id;
+
+  if (typeof id !== "string") {
+    return null;
+  }
+
+  if (!mongoose.isValidObjectId(id)) {
+    return null;
+  }
+
+  return id;
+};
+
+// ==========================================
+// CREATE AIRCRAFT
+// ==========================================
+
 export const createAircraft = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { airlineId } = req.body;
+    const {
+      airlineId,
+      aircraftCode,
+      model,
+      manufacturer,
+      totalSeats,
+      seatConfiguration,
+      status,
+    } = req.body;
 
-    if (!mongoose.isValidObjectId(airlineId)) {
+    if (
+      typeof airlineId !== "string" ||
+      !mongoose.isValidObjectId(airlineId)
+    ) {
       res.status(400).json({
         success: false,
         message: "Invalid airline ID",
@@ -31,7 +62,23 @@ export const createAircraft = async (
       return;
     }
 
-    const aircraft = await Aircraft.create(req.body);
+    if (airline.status !== "active") {
+      res.status(400).json({
+        success: false,
+        message: "Cannot create aircraft for an inactive airline",
+      });
+      return;
+    }
+
+    const aircraft = await Aircraft.create({
+      airlineId,
+      aircraftCode,
+      model,
+      manufacturer,
+      totalSeats,
+      seatConfiguration,
+      status,
+    });
 
     res.status(201).json({
       success: true,
@@ -43,7 +90,10 @@ export const createAircraft = async (
   }
 };
 
-// READ ALL
+// ==========================================
+// GET ALL AIRCRAFTS
+// ==========================================
+
 export const getAllAircrafts = async (
   req: Request,
   res: Response,
@@ -64,16 +114,19 @@ export const getAllAircrafts = async (
   }
 };
 
-// READ ONE
+// ==========================================
+// GET AIRCRAFT BY ID
+// ==========================================
+
 export const getAircraftById = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid aircraft ID",
@@ -81,8 +134,10 @@ export const getAircraftById = async (
       return;
     }
 
-    const aircraft = await Aircraft.findById(id)
-      .populate("airlineId", "name code");
+    const aircraft = await Aircraft.findById(id).populate(
+      "airlineId",
+      "name code"
+    );
 
     if (!aircraft) {
       res.status(404).json({
@@ -101,16 +156,19 @@ export const getAircraftById = async (
   }
 };
 
-// UPDATE
+// ==========================================
+// UPDATE AIRCRAFT
+// ==========================================
+
 export const updateAircraft = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid aircraft ID",
@@ -118,8 +176,45 @@ export const updateAircraft = async (
       return;
     }
 
-    if (req.body.airlineId !== undefined) {
-      if (!mongoose.isValidObjectId(req.body.airlineId)) {
+    const aircraftId = new mongoose.Types.ObjectId(id);
+
+    const existingAircraft = await Aircraft.findById(aircraftId);
+
+    if (!existingAircraft) {
+      res.status(404).json({
+        success: false,
+        message: "Aircraft not found",
+      });
+      return;
+    }
+
+    // Chỉ cho phép cập nhật những trường hợp lệ
+    const allowedFields = [
+      "airlineId",
+      "aircraftCode",
+      "model",
+      "manufacturer",
+      "totalSeats",
+      "seatConfiguration",
+      "status",
+    ] as const;
+
+    const updateData: Record<string, unknown> = {};
+
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
+
+    // Kiểm tra Airline nếu người dùng thay đổi airlineId
+    if (updateData.airlineId !== undefined) {
+      const newAirlineId = updateData.airlineId;
+
+      if (
+        typeof newAirlineId !== "string" ||
+        !mongoose.isValidObjectId(newAirlineId)
+      ) {
         res.status(400).json({
           success: false,
           message: "Invalid airline ID",
@@ -127,7 +222,7 @@ export const updateAircraft = async (
         return;
       }
 
-      const airline = await Airline.findById(req.body.airlineId);
+      const airline = await Airline.findById(newAirlineId);
 
       if (!airline) {
         res.status(404).json({
@@ -136,14 +231,43 @@ export const updateAircraft = async (
         });
         return;
       }
+
+      if (airline.status !== "active") {
+        res.status(400).json({
+          success: false,
+          message: "Cannot assign aircraft to an inactive airline",
+        });
+        return;
+      }
+
+      // Không đổi Airline nếu máy bay đã được sử dụng trong chuyến bay
+      const hasFlights = await Flight.exists({
+        aircraftId,
+      });
+
+      if (
+        hasFlights &&
+        String(newAirlineId) !== String(existingAircraft.airlineId)
+      ) {
+        res.status(409).json({
+          success: false,
+          message:
+            "Cannot change airline because this aircraft is used by flights",
+        });
+        return;
+      }
     }
 
-    const aircraft = await Aircraft.findByIdAndUpdate(id, req.body, {
-      new: true,
-      runValidators: true,
-    }).populate("airlineId", "name code");
+    const updatedAircraft = await Aircraft.findByIdAndUpdate(
+      aircraftId,
+      { $set: updateData },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).populate("airlineId", "name code");
 
-    if (!aircraft) {
+    if (!updatedAircraft) {
       res.status(404).json({
         success: false,
         message: "Aircraft not found",
@@ -154,23 +278,26 @@ export const updateAircraft = async (
     res.status(200).json({
       success: true,
       message: "Aircraft updated successfully",
-      data: aircraft,
+      data: updatedAircraft,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// DELETE
+// ==========================================
+// DELETE AIRCRAFT
+// ==========================================
+
 export const deleteAircraft = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid aircraft ID",
@@ -178,7 +305,9 @@ export const deleteAircraft = async (
       return;
     }
 
-    const aircraft = await Aircraft.findByIdAndDelete(id);
+    const aircraftId = new mongoose.Types.ObjectId(id);
+
+    const aircraft = await Aircraft.findById(aircraftId);
 
     if (!aircraft) {
       res.status(404).json({
@@ -187,6 +316,21 @@ export const deleteAircraft = async (
       });
       return;
     }
+
+    // Không xóa máy bay đang được chuyến bay sử dụng
+    const hasFlights = await Flight.exists({
+      aircraftId,
+    });
+
+    if (hasFlights) {
+      res.status(409).json({
+        success: false,
+        message: "Cannot delete aircraft because it is used by flights",
+      });
+      return;
+    }
+
+    await Aircraft.findByIdAndDelete(aircraftId);
 
     res.status(200).json({
       success: true,

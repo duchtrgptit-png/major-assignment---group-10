@@ -1,16 +1,52 @@
 
 import type { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
-import Airport from "../models/airport.model.js";
 
-// CREATE
+import Airport from "../models/airport.model.js";
+import Flight from "../models/flight.model.js";
+
+// Lấy và kiểm tra ID từ URL
+const getValidId = (req: Request): string | null => {
+  const id: unknown = req.params.id;
+
+  if (typeof id !== "string") {
+    return null;
+  }
+
+  if (!mongoose.isValidObjectId(id)) {
+    return null;
+  }
+
+  return id;
+};
+
+// ==========================================
+// CREATE AIRPORT
+// ==========================================
+
 export const createAirport = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const airport = await Airport.create(req.body);
+    const {
+      name,
+      code,
+      city,
+      country,
+      address,
+      status,
+    } = req.body;
+
+    const airport = await Airport.create({
+      name,
+      code,
+      city,
+      country,
+      address,
+      status,
+    });
 
     res.status(201).json({
       success: true,
@@ -22,7 +58,10 @@ export const createAirport = async (
   }
 };
 
-// READ ALL
+// ==========================================
+// GET ALL AIRPORTS
+// ==========================================
+
 export const getAllAirports = async (
   req: Request,
   res: Response,
@@ -41,16 +80,19 @@ export const getAllAirports = async (
   }
 };
 
-// READ ONE
+// ==========================================
+// GET AIRPORT BY ID
+// ==========================================
+
 export const getAirportById = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid airport ID",
@@ -77,16 +119,19 @@ export const getAirportById = async (
   }
 };
 
-// UPDATE
+// ==========================================
+// UPDATE AIRPORT
+// ==========================================
+
 export const updateAirport = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid airport ID",
@@ -94,10 +139,32 @@ export const updateAirport = async (
       return;
     }
 
-    const airport = await Airport.findByIdAndUpdate(id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    // Chỉ cho phép cập nhật các trường có trong Airport Model
+    const allowedFields = [
+      "name",
+      "code",
+      "city",
+      "country",
+      "address",
+      "status",
+    ] as const;
+
+    const updateData: Record<string, unknown> = {};
+
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
+
+    const airport = await Airport.findByIdAndUpdate(
+      id,
+      { $set: updateData },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
     if (!airport) {
       res.status(404).json({
@@ -117,16 +184,19 @@ export const updateAirport = async (
   }
 };
 
-// DELETE
+// ==========================================
+// DELETE AIRPORT
+// ==========================================
+
 export const deleteAirport = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid airport ID",
@@ -134,7 +204,7 @@ export const deleteAirport = async (
       return;
     }
 
-    const airport = await Airport.findByIdAndDelete(id);
+    const airport = await Airport.findById(id);
 
     if (!airport) {
       res.status(404).json({
@@ -143,6 +213,25 @@ export const deleteAirport = async (
       });
       return;
     }
+
+    // Kiểm tra sân bay có đang được chuyến bay sử dụng không
+    const hasFlights = await Flight.exists({
+      $or: [
+        { departureAirportId: airport._id },
+        { arrivalAirportId: airport._id },
+      ],
+    });
+
+    if (hasFlights) {
+      res.status(409).json({
+        success: false,
+        message:
+          "Cannot delete airport because it is used by flights",
+      });
+      return;
+    }
+
+    await Airport.findByIdAndDelete(id);
 
     res.status(200).json({
       success: true,

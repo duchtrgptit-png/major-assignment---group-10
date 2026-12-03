@@ -1,10 +1,9 @@
 
-import type { Request, Response, NextFunction } from "express";
+import type { Request, Response } from "express";
 
 const notFound = (
   req: Request,
   res: Response,
-  next: NextFunction
 ): void => {
   res.status(404).json({
     success: false,

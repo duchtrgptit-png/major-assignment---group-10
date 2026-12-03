@@ -1,16 +1,50 @@
 
 import type { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
-import Airline from "../models/airline.model.js";
 
-// 1. Tạo hãng hàng không
+import Airline from "../models/airline.model.js";
+import Aircraft from "../models/aircraft.model.js";
+
+// Lấy và kiểm tra ID từ URL
+const getValidId = (req: Request): string | null => {
+  const id: unknown = req.params.id;
+
+  if (typeof id !== "string") {
+    return null;
+  }
+
+  if (!mongoose.isValidObjectId(id)) {
+    return null;
+  }
+
+  return id;
+};
+
+// ==========================================
+// CREATE AIRLINE
+// ==========================================
+
 export const createAirline = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const airline = await Airline.create(req.body);
+    const {
+      name,
+      code,
+      logo,
+      description,
+      status,
+    } = req.body;
+
+    const airline = await Airline.create({
+      name,
+      code,
+      logo,
+      description,
+      status,
+    });
 
     res.status(201).json({
       success: true,
@@ -22,7 +56,10 @@ export const createAirline = async (
   }
 };
 
-// 2. Lấy danh sách hãng hàng không
+// ==========================================
+// GET ALL AIRLINES
+// ==========================================
+
 export const getAllAirlines = async (
   req: Request,
   res: Response,
@@ -41,16 +78,19 @@ export const getAllAirlines = async (
   }
 };
 
-// 3. Lấy thông tin một hãng hàng không
+// ==========================================
+// GET AIRLINE BY ID
+// ==========================================
+
 export const getAirlineById = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid airline ID",
@@ -77,16 +117,19 @@ export const getAirlineById = async (
   }
 };
 
-// 4. Cập nhật hãng hàng không
+// ==========================================
+// UPDATE AIRLINE
+// ==========================================
+
 export const updateAirline = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid airline ID",
@@ -94,9 +137,26 @@ export const updateAirline = async (
       return;
     }
 
+    // Chỉ cho phép cập nhật các trường có trong Airline Model
+    const allowedFields = [
+      "name",
+      "code",
+      "logo",
+      "description",
+      "status",
+    ] as const;
+
+    const updateData: Record<string, unknown> = {};
+
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
+
     const airline = await Airline.findByIdAndUpdate(
       id,
-      req.body,
+      { $set: updateData },
       {
         new: true,
         runValidators: true,
@@ -121,16 +181,19 @@ export const updateAirline = async (
   }
 };
 
-// 5. Xóa hãng hàng không
+// ==========================================
+// DELETE AIRLINE
+// ==========================================
+
 export const deleteAirline = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getValidId(req);
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!id) {
       res.status(400).json({
         success: false,
         message: "Invalid airline ID",
@@ -138,7 +201,7 @@ export const deleteAirline = async (
       return;
     }
 
-    const airline = await Airline.findByIdAndDelete(id);
+    const airline = await Airline.findById(id);
 
     if (!airline) {
       res.status(404).json({
@@ -147,6 +210,22 @@ export const deleteAirline = async (
       });
       return;
     }
+
+    // Không xóa Airline nếu còn Aircraft tham chiếu
+    const hasAircraft = await Aircraft.exists({
+      airlineId: airline._id,
+    });
+
+    if (hasAircraft) {
+      res.status(409).json({
+        success: false,
+        message:
+          "Cannot delete airline because it still has aircraft",
+      });
+      return;
+    }
+
+    await Airline.findByIdAndDelete(id);
 
     res.status(200).json({
       success: true,

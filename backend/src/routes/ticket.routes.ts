@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import {
   createTicket,
+  getMyTickets,
   getAllTickets,
   getTicketById,
   cancelTicket,
@@ -13,20 +14,21 @@ import {
   requireAdmin,
 } from "../middlewares/auth.middleware.js";
 
-
 const router = Router();
 
-// Admin tạo Ticket
+// USER - Xem vé của chính mình
+router.get("/my", requireUser, getMyTickets);
+
+// ADMIN - Tạo Ticket
 router.post("/", requireUser, requireAdmin, createTicket);
 
-
-// Admin xem danh sách Ticket
+// ADMIN - Xem danh sách Ticket
 router.get("/", requireUser, requireAdmin, getAllTickets);
 
-// Admin xem chi tiết Ticket
+// ADMIN - Xem chi tiết Ticket
 router.get("/:id", requireUser, requireAdmin, getTicketById);
 
-// Admin hủy Ticket
+// ADMIN - Hủy Ticket
 router.put("/:id/cancel", requireUser, requireAdmin, cancelTicket);
 
 export default router;

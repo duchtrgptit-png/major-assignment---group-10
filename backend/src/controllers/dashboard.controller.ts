@@ -26,48 +26,60 @@ export const getDashboardStats = async (
       failedPayments,
       pendingPayments,
 
-      revenueResult,
+      successfulPaymentsResult,
       recentPayments,
     ] = await Promise.all([
-      // Booking statistics
+      // BOOKING STATISTICS
       Booking.countDocuments(),
       Booking.countDocuments({ status: "pending" }),
       Booking.countDocuments({ status: "confirmed" }),
       Booking.countDocuments({ status: "cancelled" }),
 
-      // Ticket statistics
+      // TICKET STATISTICS
       Ticket.countDocuments(),
       Ticket.countDocuments({ status: "issued" }),
       Ticket.countDocuments({ status: "cancelled" }),
 
-      // Payment statistics
+      // PAYMENT STATISTICS
       Payment.countDocuments(),
       Payment.countDocuments({ status: "success" }),
       Payment.countDocuments({ status: "failed" }),
       Payment.countDocuments({ status: "pending" }),
 
-      // Revenue from successful payments only
+      // TOTAL SUCCESSFUL PAYMENTS
+      // Bao gồm Payment thành công của cả Booking đã bị hủy.
       Payment.aggregate([
-        { $match: { status: "success" } },
+        {
+          $match: {
+            status: "success",
+          },
+        },
         {
           $group: {
             _id: null,
-            totalRevenue: { $sum: "$amount" },
+            totalSuccessfulPayments: {
+              $sum: "$amount",
+            },
           },
         },
       ]),
 
-      // Five most recent payments
+      // FIVE MOST RECENT PAYMENTS
       Payment.find()
-        .populate("bookingId", "bookingCode totalAmount status")
+        .populate(
+          "bookingId",
+          "bookingCode totalAmount status",
+        )
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
     ]);
 
+    const totalSuccessfulPayments =
+      successfulPaymentsResult[0]?.totalSuccessfulPayments ?? 0;
+
     res.status(200).json({
       success: true,
-
       data: {
         bookings: {
           total: totalBookings,
@@ -87,7 +99,7 @@ export const getDashboardStats = async (
           success: successfulPayments,
           failed: failedPayments,
           pending: pendingPayments,
-          totalRevenue: revenueResult[0]?.totalRevenue || 0,
+          totalSuccessfulPayments,
         },
 
         recentPayments,
