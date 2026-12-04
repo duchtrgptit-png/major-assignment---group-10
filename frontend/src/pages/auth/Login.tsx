@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Plane, Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "../../stores/auth.store";
 
@@ -152,7 +152,18 @@ const Login = () => {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-gray-400">
+        {/* Đăng ký tài khoản mới */}
+        <p className="mt-5 text-center text-sm text-gray-600">
+          Chưa có tài khoản?{" "}
+          <Link
+            to="/register"
+            className="font-semibold text-[#2c94e9] hover:text-blue-700 hover:underline"
+          >
+            Đăng ký ngay
+          </Link>
+        </p>
+
+        <p className="mt-5 text-center text-xs text-gray-400">
           Airline Booking System © 2026
         </p>
       </div>

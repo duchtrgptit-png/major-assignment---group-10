@@ -5,7 +5,7 @@ export interface ITicket extends Document {
   bookingId: Types.ObjectId;
   flightId: Types.ObjectId;
   passengerName: string;
-  seatNumber?: string;
+  seatNumber: string;
   ticketClass: "economy" | "business";
   status: "issued" | "cancelled";
   createdAt: Date;
@@ -41,9 +41,11 @@ const ticketSchema = new Schema<ITicket>(
     },
 
     seatNumber: {
-      type: String,
-      trim: true,
-    },
+    type: String,
+    required: [true, "Seat number is required"],
+    uppercase: true,
+    trim: true,
+  },
 
     ticketClass: {
       type: String,
@@ -59,6 +61,17 @@ const ticketSchema = new Schema<ITicket>(
   },
   {
     timestamps: true,
+  },
+);
+
+ticketSchema.index(
+  { flightId: 1, seatNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: "issued",
+      seatNumber: { $type: "string" },
+    },
   },
 );
 

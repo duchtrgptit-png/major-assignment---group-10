@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Plane,
   Zap,
   Ticket,
   Clock,
@@ -14,7 +13,7 @@ import {
   Phone,
   Mail,
 } from "lucide-react";
-import ThemeToggle from "../components/layout/ThemeToggle";
+import SiteHeader from "../components/layout/SiteHeader";
 
 export type TicketClass = "economy" | "business";
 
@@ -96,30 +95,6 @@ export const HOME_POSTS = [
   },
 ];
 
-function Header() {
-  return (
-    <header className="header">
-      <div className="header__inner">
-        <a href="#home" className="logo">
-          <Plane size={22} /> IceTeaJourney
-        </a>
-        <nav className="nav">
-          <a href="#home">Trang chủ</a>
-          <a href="#search">Đặt vé</a>
-          <a href="#reviews">Đánh giá</a>
-          <a href="#blog">Blog</a>
-          <a href="#contact">Liên hệ</a>
-        </nav>
-        <div className="header__actions">
-          <ThemeToggle />
-          <a href="/login" className="btn btn--outline">
-            Đăng ký | Đăng nhập
-          </a>
-        </div>
-      </div>
-    </header>
-  );
-}
 
 function SearchCard({ onSearch }: { onSearch: (p: SearchParams) => void }) {
   const [params, setParams] = useState<SearchParams>({
@@ -206,7 +181,7 @@ export default function HomePage() {
 
   return (
     <div className="ice-home">
-      <Header />
+      <SiteHeader />
 
       <section className="hero" id="home">
         <div className="hero__inner">

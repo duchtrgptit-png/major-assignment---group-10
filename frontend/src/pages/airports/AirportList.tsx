@@ -32,6 +32,7 @@ const AirportList = () => {
     name: "",
     code: "",
     city: "",
+    country: "",
   });
 
   // Lấy danh sách sân bay
@@ -72,6 +73,7 @@ const AirportList = () => {
       name: "",
       code: "",
       city: "",
+      country: "",
     });
     setShowModal(true);
   };
@@ -84,6 +86,7 @@ const AirportList = () => {
       name: airport.name,
       code: airport.code,
       city: airport.city,
+      country: airport.country || "",
     });
 
     setShowModal(true);
@@ -96,7 +99,8 @@ const AirportList = () => {
     if (
       !formData.name.trim() ||
       !formData.code.trim() ||
-      !formData.city.trim()
+      !formData.city.trim() ||
+      !formData.country.trim()
     ) {
       alert("Vui lòng nhập đầy đủ thông tin!");
       return;
@@ -106,6 +110,7 @@ const AirportList = () => {
       name: formData.name.trim(),
       code: formData.code.trim().toUpperCase(),
       city: formData.city.trim(),
+      country: formData.country.trim(),
     };
 
     try {
@@ -119,7 +124,7 @@ const AirportList = () => {
 
       setShowModal(false);
       setEditingAirport(null);
-      setFormData({ name: "", code: "", city: "" });
+      setFormData({ name: "", code: "", city: "", country: "", });
 
       await fetchAirports();
     } catch (error) {
@@ -217,6 +222,7 @@ const AirportList = () => {
                   <th className="px-5 py-4 font-semibold">Tên sân bay</th>
                   <th className="px-5 py-4 font-semibold">Mã sân bay</th>
                   <th className="px-5 py-4 font-semibold">Thành phố</th>
+                  <th className="px-5 py-4 font-semibold">Quốc gia</th>
                   <th className="px-5 py-4 text-center font-semibold">
                     Thao tác
                   </th>
@@ -247,6 +253,10 @@ const AirportList = () => {
                       {airport.city}
                     </td>
 
+                    <td className="px-5 py-4 text-gray-700">
+                      {airport.country || "-"}
+                    </td>
+
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-center gap-2">
                         <button
@@ -272,7 +282,7 @@ const AirportList = () => {
                 {filteredAirports.length === 0 && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-5 py-10 text-center text-gray-500"
                     >
                       Không tìm thấy sân bay nào.
@@ -357,6 +367,25 @@ const AirportList = () => {
                   required
                 />
               </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Quốc gia
+                </label>
+
+                <input
+                  type="text"
+                  value={formData.country}
+                  onChange={(e) =>
+                    setFormData({ ...formData, country: e.target.value })
+                  }
+                  placeholder="Ví dụ: Vietnam"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                  required
+                />
+              </div>
+
+
 
               <div className="flex justify-end gap-3 pt-2">
                 <button

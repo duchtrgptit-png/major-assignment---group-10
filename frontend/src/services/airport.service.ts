@@ -6,12 +6,14 @@ export interface Airport {
   name: string;
   code: string;
   city: string;
+  country: string;
 }
 
 export interface AirportPayload {
   name: string;
   code: string;
   city: string;
+  country: string;
 }
 
 interface AirportResponse {
