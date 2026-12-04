@@ -9,6 +9,15 @@ import {
   isOwnerOrAdmin,
 } from "../middlewares/auth.middleware.js";
 
+import Flight from "../models/flight.model.js";
+
+import Aircraft from "../models/aircraft.model.js";
+import {
+  generateSeatMap,
+  assignRandomSeats,
+} from "../services/seat-assignment.services.js";
+
+
 
 // Thanh toán một booking
 export const payBooking = async (
@@ -143,16 +152,120 @@ export const payBooking = async (
         payment = createdPayments[0];
 
         // Phát hành Ticket cho từng hành khách
-        tickets = await Ticket.insertMany(
-          booking.passengers.map((passenger, index) => ({
+        
+        // 1. Lấy thông tin chuyến bay
+        const flight = await Flight.findById(booking.flightId).session(session);
+
+        if (!flight) {
+          throw new Error("FLIGHT_NOT_FOUND");
+        }
+
+        // 2. Lấy thông tin máy bay
+        const aircraft = await Aircraft.findById(flight.aircraftId).session(session);
+
+        if (!aircraft) {
+          throw new Error("AIRCRAFT_NOT_FOUND");
+        }
+
+        // 3. Tạo sơ đồ ghế
+        const seatMap = generateSeatMap(
+          aircraft.seatConfiguration.economy,
+          aircraft.seatConfiguration.business,
+        );
+
+        // 4. Lấy những ghế đã được cấp cho Ticket khác
+        const issuedTickets = await Ticket.find({
+          flightId: booking.flightId,
+          status: "issued",
+        })
+          .select("seatNumber ticketClass")
+          .session(session);
+
+        const occupiedSeats = {
+          economy: issuedTickets
+            .filter((ticket) => ticket.ticketClass === "economy")
+            .map((ticket) => ticket.seatNumber),
+
+          business: issuedTickets
+            .filter((ticket) => ticket.ticketClass === "business")
+            .map((ticket) => ticket.seatNumber),
+        };
+
+        // 5. Đếm ghế đang được giữ bởi các Booking Pending khác
+        const otherPendingBookings = await Booking.find({
+          flightId: booking.flightId,
+          status: "pending",
+          _id: { $ne: booking._id },
+        })
+          .select("passengers")
+          .session(session);
+
+        const reservedSeats = {
+          economy: 0,
+          business: 0,
+        };
+
+        for (const pendingBooking of otherPendingBookings) {
+          for (const passenger of pendingBooking.passengers) {
+            reservedSeats[passenger.ticketClass]++;
+          }
+        }
+
+        // 6. Đếm số hành khách theo hạng vé
+        const economyCount = booking.passengers.filter(
+          (passenger) => passenger.ticketClass === "economy",
+        ).length;
+
+        const businessCount = booking.passengers.filter(
+          (passenger) => passenger.ticketClass === "business",
+        ).length;
+
+        // 7. Random ghế cho từng hạng vé
+        const assignedSeats = {
+          economy: assignRandomSeats(
+            "economy",
+            economyCount,
+            seatMap,
+            occupiedSeats.economy,
+            reservedSeats.economy,
+          ),
+
+          business: assignRandomSeats(
+            "business",
+            businessCount,
+            seatMap,
+            occupiedSeats.business,
+            reservedSeats.business,
+          ),
+        };
+
+        // 8. Gán ghế cho từng hành khách
+        let economyIndex = 0;
+        let businessIndex = 0;
+
+        const ticketData = booking.passengers.map((passenger, index) => {
+          const seatNumber =
+            passenger.ticketClass === "economy"
+              ? assignedSeats.economy[economyIndex++]
+              : assignedSeats.business[businessIndex++];
+
+          if (!seatNumber) {
+            throw new Error("SEAT_ASSIGNMENT_FAILED");
+          }
+
+          return {
             ticketNumber: `${booking.bookingCode}-${index + 1}`,
             bookingId: booking._id,
             flightId: booking.flightId,
             passengerName: passenger.fullName,
             ticketClass: passenger.ticketClass,
-          })),
-          { session },
-        );
+            seatNumber,
+          };
+        });
+
+        // 9. Tạo Ticket có số ghế
+        tickets = await Ticket.insertMany(ticketData, { session });
+
       });
 
       res.status(200).json({
@@ -182,7 +295,30 @@ export const payBooking = async (
           return;
         }
       }
+      
+      if (error instanceof Error) {
+        if (
+          error.message === "FLIGHT_NOT_FOUND" ||
+          error.message === "AIRCRAFT_NOT_FOUND"
+        ) {
+          res.status(404).json({
+            success: false,
+            message: error.message,
+          });
+          return;
+        }
 
+        if (
+          error.message === "SEAT_ASSIGNMENT_FAILED" ||
+          error.message.includes("Not enough")
+        ) {
+          res.status(409).json({
+            success: false,
+            message: "Not enough seats available for this booking",
+          });
+          return;
+        }
+      }
       throw error;
     } finally {
       await session.endSession();

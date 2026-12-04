@@ -622,3 +622,113 @@ html:has(.ice-home) {
     padding: 80px 20px 130px;
   }
 }
+
+
+/* Account dropdown */
+
+.account-menu {
+  position: relative;
+}
+
+.account-menu__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.account-menu__dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 270px;
+  padding: 12px;
+  background: #ffffff;
+  color: #18324b;
+  border: 1px solid #d8e3ee;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(11, 37, 64, 0.2);
+  z-index: 1000;
+}
+
+/* Thông tin tài khoản */
+
+.account-menu__heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+}
+
+.account-menu__avatar {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e7f2fc;
+  color: #1678c5;
+  border-radius: 50%;
+}
+
+.account-menu__user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+
+.account-menu__name {
+  color: #12304a;
+  font-size: 0.95rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.account-menu__email {
+  color: #60758a;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.account-menu__divider {
+  height: 1px;
+  background: #e1e9f1;
+  margin: 8px 0;
+}
+
+/* Các mục trong dropdown */
+
+.account-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #25445f;
+  text-decoration: none;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.account-menu__item:hover {
+  background: #eaf4fd;
+  color: #1478c5;
+}
+
+.account-menu__logout {
+  color: #d93636;
+}
+
+.account-menu__logout:hover {
+  background: #fff0f0;
+  color: #b91c1c;
+}

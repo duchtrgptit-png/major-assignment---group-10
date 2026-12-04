@@ -94,3 +94,46 @@ export const cancelBooking = async (id: string) => {
   const response = await api.put(`/bookings/${id}/cancel`);
   return response.data;
 };
+
+
+
+
+
+export interface MyTicket {
+  _id: string;
+  ticketNumber: string;
+  bookingId: {
+    _id: string;
+    bookingCode: string;
+    status: "pending" | "confirmed" | "cancelled";
+    totalAmount: number;
+  };
+  flightId: {
+    _id: string;
+    flightNumber: string;
+    departureTime: string;
+    arrivalTime: string;
+    status: string;
+  };
+  passengerName: string;
+  seatNumber?: string;
+  ticketClass: "economy" | "business";
+  status: "issued" | "cancelled";
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface MyTicketsResponse {
+  success: boolean;
+  count: number;
+  data: MyTicket[];
+}
+
+// Người dùng lấy danh sách vé của chính mình
+export const getMyTickets = async (): Promise<MyTicketsResponse> => {
+  const response = await api.get<MyTicketsResponse>(
+    "/bookings/my-tickets",
+  );
+
+  return response.data;
+};

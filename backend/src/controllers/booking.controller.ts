@@ -188,6 +188,44 @@ export const getMyBookings = async (
   }
 };
 
+// READ - lấy toàn bộ vé của người dùng đang đăng nhập
+export const getMyTickets = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const user = getCurrentUser(res);
+
+    // 1. Lấy danh sách Booking của người dùng
+    const bookings = await Booking.find({
+      userId: user.id,
+    }).select("_id");
+
+    const bookingIds = bookings.map((booking) => booking._id);
+
+    // 2. Lấy tất cả Ticket thuộc những Booking đó
+    const tickets = await Ticket.find({
+      bookingId: { $in: bookingIds },
+    })
+      .populate("bookingId", "bookingCode status totalAmount")
+      .populate(
+        "flightId",
+        "flightNumber departureTime arrivalTime status",
+      )
+      .sort({ createdAt: -1 });
+
+    // 3. Trả kết quả
+    res.status(200).json({
+      success: true,
+      count: tickets.length,
+      data: tickets,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // READ ALL - Admin xem danh sách Booking
 export const getAllBookings = async (
   req: Request,

@@ -7,6 +7,7 @@ import {
   Navigate,
 } from "react-router-dom";
 
+import MyTickets from "./pages/MyTickets";
 import AdminLayout from "./layouts/AdminLayout";
 
 import HomePage from "./pages/HomePage";
@@ -65,6 +66,22 @@ function RequireAdmin({
   return <>{children}</>;
 }
 
+function RequireUser({ children }: { children: React.ReactNode }) {
+  const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
+  const isInitialized = useAuthStore((state) => state.isInitialized);
+
+  if (!isInitialized) {
+    return <div>Đang kiểm tra đăng nhập...</div>;
+  }
+
+  if (!token || !user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 // Layout dành riêng cho các trang Admin
 function AdminPage({
   children,
@@ -87,6 +104,7 @@ function App() {
   useEffect(() => {
     initializeAuth();
   }, [initializeAuth]);
+  
 
   return (
     <BrowserRouter>
@@ -120,6 +138,15 @@ function App() {
         <Route
           path="/ticket/:bookingId"
           element={<TicketPage />}
+        />
+
+        <Route
+          path="/my-tickets"
+          element={
+            <RequireUser>
+              <MyTickets />
+            </RequireUser>
+          }
         />
 
         {/* =========================
