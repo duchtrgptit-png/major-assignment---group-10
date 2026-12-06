@@ -357,7 +357,7 @@ export default function Dashboard() {
 
                     <td className="px-6 py-4">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
+                        className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
                       >
                         {status.label}
                       </span>

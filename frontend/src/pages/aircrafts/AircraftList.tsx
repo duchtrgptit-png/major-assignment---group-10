@@ -320,7 +320,7 @@ const AircraftList = () => {
 
                     <td className="px-5 py-4">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${
+                        className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${
                           aircraft.status === "active"
                             ? "bg-green-50 text-green-700"
                             : "bg-red-50 text-red-600"
