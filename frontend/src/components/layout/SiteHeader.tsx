@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Plane,
@@ -7,12 +7,13 @@ import {
   Ticket,
   LogOut,
   ChevronDown,
+  Menu,
+  X,
 } from "lucide-react";
 
 import ThemeToggle from "./ThemeToggle";
 import { useAuthStore } from "../../stores/auth.store";
 
-/** Header dùng chung. */
 export default function SiteHeader() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -20,37 +21,63 @@ export default function SiteHeader() {
   const { isAuthenticated, logout, user } = useAuthStore();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   const onSearch =
     pathname.startsWith("/search") ||
     pathname.startsWith("/booking");
 
+  const closeMenus = () => {
+    setIsMenuOpen(false);
+    setIsMobileNavOpen(false);
+  };
+
+  useEffect(() => {
+    setIsMenuOpen(false);
+    setIsMobileNavOpen(false);
+  }, [pathname]);
+
   const handleLogout = () => {
     logout();
-    setIsMenuOpen(false);
+    closeMenus();
     navigate("/");
   };
 
   return (
     <header className="header">
       <div className="header__inner">
-        <Link to="/" className="logo">
-          <Plane size={22} /> IceTeaJourney
+        <Link to="/" className="logo" onClick={closeMenus}>
+          <Plane size={22} />
+          IceTeaJourney
         </Link>
 
-        <nav className="nav" aria-label="Điều hướng chính">
-          <a href="/#home">Trang chủ</a>
+        <nav
+          className={`nav ${isMobileNavOpen ? "nav--open" : ""}`}
+          aria-label="Điều hướng chính"
+        >
+          <a href="/#home" onClick={closeMenus}>
+            Trang chủ
+          </a>
 
           <a
             href="/#search"
             aria-current={onSearch ? "page" : undefined}
+            onClick={closeMenus}
           >
             Đặt vé
           </a>
 
-          <a href="/#reviews">Đánh giá</a>
-          <a href="/#blog">Blog</a>
-          <a href="/#contact">Liên hệ</a>
+          <a href="/#reviews" onClick={closeMenus}>
+            Đánh giá
+          </a>
+
+          <a href="/#blog" onClick={closeMenus}>
+            Blog
+          </a>
+
+          <a href="/#contact" onClick={closeMenus}>
+            Liên hệ
+          </a>
         </nav>
 
         <div className="header__actions">
@@ -65,7 +92,7 @@ export default function SiteHeader() {
                 aria-expanded={isMenuOpen}
               >
                 <UserRound size={17} />
-                Tài khoản
+                <span>Tài khoản</span>
                 <ChevronDown size={16} />
               </button>
 
@@ -92,7 +119,7 @@ export default function SiteHeader() {
                   <Link
                     to="/my-tickets"
                     className="account-menu__item"
-                    onClick={() => setIsMenuOpen(false)}
+                    onClick={closeMenus}
                   >
                     <Ticket size={18} />
                     Xem vé đã mua
@@ -110,10 +137,26 @@ export default function SiteHeader() {
               )}
             </div>
           ) : (
-            <Link to="/login" className="btn btn--outline">
+            <Link
+              to="/login"
+              className="btn btn--outline header__auth"
+              onClick={closeMenus}
+            >
               Đăng ký | Đăng nhập
             </Link>
           )}
+
+          <button
+            type="button"
+            className="header__mobile-toggle"
+            onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
+            aria-label={
+              isMobileNavOpen ? "Đóng menu" : "Mở menu"
+            }
+            aria-expanded={isMobileNavOpen}
+          >
+            {isMobileNavOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
         </div>
       </div>
     </header>

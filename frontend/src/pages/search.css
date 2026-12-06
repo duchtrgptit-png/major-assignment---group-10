@@ -609,3 +609,170 @@
     transition: none;
   }
 }
+
+
+/* =========================================================
+   RESPONSIVE FIX - FLIGHT SEARCH PAGE
+   ========================================================= */
+
+/* Không cho nội dung trang gây tràn ngang */
+.ice-home {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.ice-home .fs-layout,
+.ice-home .fs-side,
+.ice-home .fs-results,
+.ice-home .fs-flight {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Màn hình laptop nhỏ và tablet ngang */
+@media (max-width: 1100px) {
+  .ice-home .fs-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .ice-home .fs-side {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .ice-home .fs-flight {
+    grid-template-columns: minmax(140px, 0.8fr) minmax(0, 1.5fr) minmax(150px, 0.8fr);
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .ice-home .fs-buy {
+    padding-left: 14px;
+  }
+
+  .ice-home .fs-times {
+    gap: 8px;
+  }
+
+  .ice-home .fs-path {
+    min-width: 0;
+  }
+
+  .ice-home .fs-times time {
+    font-size: clamp(1.2rem, 2.5vw, 1.65rem);
+  }
+}
+
+/* Tablet dọc và điện thoại */
+@media (max-width: 860px) {
+  .ice-home .fs-layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 24px;
+  }
+
+  .ice-home .fs-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ice-home .fs-flight {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .ice-home .fs-airline,
+  .ice-home .fs-times,
+  .ice-home .fs-buy {
+    min-width: 0;
+  }
+
+  .ice-home .fs-buy {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px dashed var(--line);
+  }
+
+  .ice-home .fs-buy .btn {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    margin: 0;
+  }
+}
+
+/* Điện thoại */
+@media (max-width: 560px) {
+  .ice-home .fs-hero {
+    padding: 40px 16px 100px;
+  }
+
+  .ice-home .fs-searchwrap {
+    margin-top: -60px;
+  }
+
+  .ice-home .fs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ice-home .fs-grid > * {
+    min-width: 0;
+  }
+
+  .ice-home .fs-layout {
+    padding: 24px 0 48px;
+  }
+
+  .ice-home .fs-flight {
+    padding: 16px;
+  }
+
+  .ice-home .fs-times {
+    grid-template-columns: minmax(0, 1fr) minmax(65px, 0.8fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .ice-home .fs-times time {
+    font-size: 1.3rem;
+  }
+
+  .ice-home .fs-path small {
+    font-size: 0.68rem;
+  }
+
+  .ice-home .fs-buy {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+
+  .ice-home .fs-price {
+    font-size: 1.2rem;
+  }
+
+  .ice-home .fs-dates button {
+    flex: 0 0 76px;
+  }
+
+  .ice-home .fs-empty {
+    padding: 36px 16px;
+  }
+}
+
+/* Điện thoại nhỏ */
+@media (max-width: 380px) {
+  .ice-home .fs-times time {
+    font-size: 1.1rem;
+  }
+
+  .ice-home .fs-buy .btn {
+    padding: 10px;
+    font-size: 0.8rem;
+  }
+
+  .ice-home .fs-price {
+    font-size: 1.05rem;
+  }
+}
