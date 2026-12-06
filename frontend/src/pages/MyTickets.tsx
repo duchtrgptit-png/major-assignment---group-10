@@ -94,9 +94,6 @@ setTickets(Array.isArray(response) ? response : []);
           <>
             <div className="bk-card" style={{ marginBottom: 20, padding: 20 }}>
               <h2 style={{ margin: 0 }}>Danh sách vé của bạn</h2>
-              <p style={{ marginBottom: 0 }}>
-                Bạn hiện có {tickets.length} vé.
-              </p>
             </div>
 
             {tickets.map((ticket) => (
