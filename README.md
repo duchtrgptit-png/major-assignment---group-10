@@ -249,6 +249,34 @@ Backend:
 
 **Lưu ý về commit:** Một số phần Frontend và Backend thuộc chức năng Authentication và User Management do Hùng trực tiếp thực hiện nhưng được Trung Duc commit/push hộ vì Hùng không thể trực tiếp thực hiện thao tác commit. Các phần này vẫn được ghi nhận là đóng góp của Hùng, không phải công việc trực tiếp của Đức.
 
+### 5.5. Công việc hỗ trợ báo cáo và hoàn thiện bài tập lớn
+
+Ngoài việc phát triển các chức năng của hệ thống, các thành viên còn đảm nhận những nhiệm vụ liên quan đến tổng hợp kiến thức, xây dựng tài liệu và chuẩn bị nội dung thuyết trình:
+
+**Hoàng Trung Đức:**
+- Rà soát tổng thể nội dung báo cáo và README.
+- Kiểm tra tính thống nhất giữa nội dung mô tả, chức năng thực tế và cấu trúc hệ thống.
+- Đối chiếu các nội dung kỹ thuật với quá trình triển khai thực tế.
+- Tổng hợp, chỉnh sửa và hoàn thiện nội dung trước khi nộp.
+
+**Lưu Khả Linh:**
+- Phụ trách xây dựng slide thuyết trình cho đề tài.
+- Sắp xếp nội dung trình bày theo bố cục hợp lý.
+- Thiết kế slide, lựa chọn hình ảnh và sơ đồ minh họa.
+- Chuẩn bị nội dung hỗ trợ quá trình giới thiệu và trình bày sản phẩm.
+
+**Nguyễn Duy Cường:**
+- Phụ trách tổng hợp kiến thức chuyên môn liên quan đến đề tài.
+- Hệ thống hóa các công nghệ, kiến trúc và quy trình hoạt động của ứng dụng.
+- Tổng hợp kiến thức về Frontend, Backend, cơ sở dữ liệu và các chức năng nghiệp vụ.
+- Chuẩn bị các nội dung kỹ thuật phục vụ báo cáo và thuyết trình.
+
+**Phạm Việt Hùng:**
+- Phụ trách xây dựng và hoàn thiện nội dung báo cáo của đề tài.
+- Tổng hợp thông tin về quá trình thực hiện, chức năng và kết quả đạt được.
+- Trình bày các nội dung về phân tích, thiết kế và triển khai hệ thống.
+- Phối hợp với các thành viên để hoàn thiện tài liệu báo cáo cuối kỳ.
+
 ## 6. Lịch sử commit và quá trình phát triển
 
 Lịch sử commit được tổng hợp theo mã commit, ngày thực hiện và nội dung thay đổi. Các commit merge và revert được ghi nhận riêng để thể hiện quá trình phối hợp, tích hợp và xử lý mã nguồn của nhóm.
