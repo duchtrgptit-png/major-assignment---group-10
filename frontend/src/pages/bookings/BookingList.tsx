@@ -420,7 +420,7 @@ const handleCancelBooking = async (booking: Booking) => {
                       {/* Trạng thái */}
                       <td className="px-5 py-4">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
+                          className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
                         >
                           {status.label}
                         </span>
@@ -554,7 +554,7 @@ const handleCancelBooking = async (booking: Booking) => {
               </h3>
 
               <span
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
                   getStatus(selectedBooking.status).className
                 }`}
               >
@@ -735,12 +735,12 @@ const handleCancelBooking = async (booking: Booking) => {
                         </td>
                         <td className="px-4 py-3">
                           <span
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                              ticket.status === "issued"
-                                ? "bg-green-100 text-green-700"
-                                : "bg-red-100 text-red-600"
-                            }`}
-                          >
+                              className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
+                                ticket.status === "issued"
+                                  ? "bg-green-100 text-green-700"
+                                  : "bg-red-100 text-red-600"
+                              }`}
+                            >
                             {ticket.status === "issued"
                               ? "Đã phát hành"
                               : "Đã hủy"}
