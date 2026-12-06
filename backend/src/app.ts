@@ -20,7 +20,25 @@ const app = express();
 
 
 // Global Middleware
-app.use(cors());
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://major-assignment-group-10.netlify.app",
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Cho phép request không có origin (Postman, server-to-server)
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true,
+  })
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
