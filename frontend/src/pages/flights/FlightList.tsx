@@ -1,34 +1,146 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
-  CalendarCheck,
+  Plane,
   Clock,
   CheckCircle,
-  XCircle,
+  Plus,
   Eye,
+  Pencil,
+  Trash2,
   X,
-  Plane,
-  UserRound,
-  Ticket,
-  Ban,
+  CalendarDays,
 } from "lucide-react";
 
 import {
-  getBookings,
-  getBookingById,
-  cancelBooking,
-  type Booking,
-  type BookingTicket,
-} from "../../services/booking.service";
+  getFlights,
+  createFlight,
+  updateFlight,
+  deleteFlight,
+  type CreateFlightPayload,
+} from "../../services/flight.service";
 
-function BookingList() {
-  // ==============================
-  // 1. STATE
-  // ==============================
+import { getAirlines } from "../../services/airline.service";
+import { getAircrafts } from "../../services/aircraft.service";
+import { getAirports } from "../../services/airport.service";
 
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [allBookings, setAllBookings] = useState<Booking[]>([]);
+import type { Flight, FlightPayload } from "../../types/flight";
+
+type AirlineOption = {
+  _id: string;
+  name: string;
+  code: string;
+};
+
+type AircraftOption = {
+  _id: string;
+  aircraftCode: string;
+  model: string;
+  manufacturer: string;
+  airlineId: string | { _id: string };
+  status: "active" | "inactive";
+};
+
+type AirportOption = {
+  _id: string;
+  name: string;
+  code: string;
+  city: string;
+};
+
+type FlightFormData = {
+  flightNumber: string;
+  airlineId: string;
+  aircraftId: string;
+  departureAirportId: string;
+  arrivalAirportId: string;
+  departureTime: string;
+  arrivalTime: string;
+  economyPrice: string;
+  businessPrice: string;
+  status: Flight["status"];
+};
+
+const initialForm: FlightFormData = {
+  flightNumber: "",
+  airlineId: "",
+  aircraftId: "",
+  departureAirportId: "",
+  arrivalAirportId: "",
+  departureTime: "",
+  arrivalTime: "",
+  economyPrice: "",
+  businessPrice: "",
+  status: "scheduled",
+};
+
+function formatDateTime(value: string) {
+  if (!value) return "--";
+
+  return new Date(value).toLocaleString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function toDateTimeLocal(value: string) {
+  if (!value) return "";
+
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset() * 60000;
+
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function formatCurrency(value: number) {
+  return Number(value || 0).toLocaleString("vi-VN") + " VNĐ";
+}
+
+function getStatus(status: Flight["status"]) {
+  switch (status) {
+    case "scheduled":
+      return {
+        label: "Đã lên lịch",
+        className: "bg-blue-100 text-blue-700",
+      };
+
+    case "delayed":
+      return {
+        label: "Bị hoãn",
+        className: "bg-yellow-100 text-yellow-700",
+      };
+
+    case "cancelled":
+      return {
+        label: "Đã hủy",
+        className: "bg-red-100 text-red-600",
+      };
+
+    case "completed":
+      return {
+        label: "Hoàn thành",
+        className: "bg-green-100 text-green-700",
+      };
+
+    default:
+      return {
+        label: status,
+        className: "bg-gray-100 text-gray-600",
+      };
+  }
+}
+
+function FlightList() {
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [allFlights, setAllFlights] = useState<Flight[]>([]);
+
+  const [airlines, setAirlines] = useState<AirlineOption[]>([]);
+  const [aircrafts, setAircrafts] = useState<AircraftOption[]>([]);
+  const [airports, setAirports] = useState<AirportOption[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -41,372 +153,454 @@ function BookingList() {
   const [totalPages, setTotalPages] = useState(1);
   const limit = 10;
 
-  const [selectedBooking, setSelectedBooking] =
-    useState<Booking | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingFlight, setEditingFlight] = useState<Flight | null>(null);
+  const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
 
-  const [bookingTickets, setBookingTickets] = useState<BookingTicket[]>([]);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [form, setForm] = useState<FlightFormData>(initialForm);
+  const [saving, setSaving] = useState(false);
 
-  // ==============================
-  // 2. THỐNG KÊ BOOKING
-  // ==============================
-
-  const pendingCount = allBookings.filter(
-    (booking) => booking.status === "pending"
+  const scheduledCount = allFlights.filter(
+    (flight) => flight.status === "scheduled"
   ).length;
 
-  const confirmedCount = allBookings.filter(
-    (booking) => booking.status === "confirmed"
+  const delayedCount = allFlights.filter(
+    (flight) => flight.status === "delayed"
   ).length;
 
-  const cancelledCount = allBookings.filter(
-    (booking) => booking.status === "cancelled"
+  const cancelledCount = allFlights.filter(
+    (flight) => flight.status === "cancelled"
   ).length;
 
-  // ==============================
-  // 3. HÀM XỬ LÝ
-  // ==============================
+  const completedCount = allFlights.filter(
+    (flight) => flight.status === "completed"
+  ).length;
 
-  // Hiển thị trạng thái Booking
-  const getStatus = (status: string) => {
-    switch (status) {
-      case "pending":
-        return {
-          label: "Chờ xác nhận",
-          className: "bg-yellow-100 text-yellow-700",
-        };
+  // Lọc máy bay theo hãng hàng không được chọn.
+  const availableAircrafts = useMemo(() => {
+    if (!form.airlineId) return [];
 
-      case "confirmed":
-        return {
-          label: "Đã xác nhận",
-          className: "bg-green-100 text-green-700",
-        };
+    return aircrafts.filter((aircraft) => {
+      const aircraftAirlineId =
+        typeof aircraft.airlineId === "string"
+          ? aircraft.airlineId
+          : aircraft.airlineId?._id;
 
-      case "cancelled":
-        return {
-          label: "Đã hủy",
-          className: "bg-red-100 text-red-600",
-        };
+      return (
+        aircraftAirlineId === form.airlineId &&
+        aircraft.status === "active"
+      );
+    });
+  }, [aircrafts, form.airlineId]);
 
-      default:
-        return {
-          label: status,
-          className: "bg-gray-100 text-gray-600",
-        };
-    }
-  };
-
-  // Định dạng tiền Việt Nam
-  const formatCurrency = (amount: number) => {
-    return amount.toLocaleString("vi-VN") + " VNĐ";
-  };
-
-  // ==============================
-  // 4. XỬ LÝ XEM CHI TIẾT BOOKING
-  // ==============================
-
-  const handleViewBooking = async (booking: Booking) => {
-    try {
-      setDetailLoading(true);
-      setSelectedBooking(null);
-      setBookingTickets([]);
-
-      const response = await getBookingById(booking._id);
-
-      setSelectedBooking({
-        ...response.data.booking,
-        userId: booking.userId,
-      });
-
-      setBookingTickets(response.data.tickets);
-    } catch (error) {
-      console.error("Lỗi khi lấy chi tiết Booking:", error);
-      alert("Không thể tải chi tiết Booking. Vui lòng thử lại!");
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
-  // Hủy Booking
-  const handleCancelBooking = async (booking: Booking) => {
-    const confirmed = window.confirm(
-      `Bạn có chắc chắn muốn hủy Booking ${booking.bookingCode}?`
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await cancelBooking(booking._id);
-
-      alert("Hủy Booking thành công!");
-
-      await fetchBookings();
-      await fetchBookingStatistics();
-
-      if (selectedBooking?._id === booking._id) {
-        setSelectedBooking(null);
-        setBookingTickets([]);
-      }
-    } catch (error) {
-      console.error("Lỗi khi hủy Booking:", error);
-      alert("Không thể hủy Booking. Vui lòng thử lại!");
-    }
-  };
-
-  // ==============================
-  // 5. GỌI API LẤY DANH SÁCH
-  // ==============================
-
-  const fetchBookings = async () => {
+  const fetchFlights = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await getBookings(
-        page,
-        limit,
-        statusFilter === "all" ? undefined : statusFilter,
-        search.trim() || undefined
-      );
+      const response = await getFlights(page, limit);
 
-      setBookings(response.data);
+      setFlights(response.data);
       setTotal(response.total);
-      setTotalPages(response.totalPages);
-    } catch (error) {
-      console.error("Lỗi khi tải danh sách Booking:", error);
-      setError("Không thể tải danh sách Booking. Vui lòng thử lại!");
+      setTotalPages(response.totalPages || 1);
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách chuyến bay:", err);
+      setError("Không thể tải danh sách chuyến bay. Vui lòng thử lại!");
     } finally {
       setLoading(false);
     }
   };
 
-  // Lấy dữ liệu phục vụ thống kê toàn hệ thống
-  const fetchBookingStatistics = async () => {
+  const fetchAllFlights = async () => {
     try {
-      const response = await getBookings(1, 10000);
-      setAllBookings(response.data);
-    } catch (error) {
-      console.error("Lỗi khi tải thống kê Booking:", error);
+      const response = await getFlights(1, 10000);
+      setAllFlights(response.data);
+    } catch (err) {
+      console.error("Lỗi khi tải thống kê chuyến bay:", err);
     }
   };
 
-  // ==============================
-  // 6. USE EFFECT
-  // ==============================
+  const fetchFormOptions = async () => {
+    try {
+      const [airlineData, aircraftData, airportData] = await Promise.all([
+        getAirlines(),
+        getAircrafts(),
+        getAirports(),
+      ]);
+
+      setAirlines(airlineData);
+      setAircrafts(aircraftData);
+      setAirports(airportData);
+    } catch (err) {
+      console.error("Lỗi khi tải dữ liệu form chuyến bay:", err);
+      alert("Không thể tải danh sách hãng bay, máy bay hoặc sân bay!");
+    }
+  };
 
   useEffect(() => {
-    fetchBookings();
-  }, [page, statusFilter, search]);
+    fetchFlights();
+  }, [page]);
 
   useEffect(() => {
-    fetchBookingStatistics();
+    fetchAllFlights();
+    fetchFormOptions();
   }, []);
 
-  // ==============================
-  // 7. GIAO DIỆN
-  // ==============================
+  // Tìm kiếm và lọc trạng thái trên dữ liệu trang hiện tại.
+  const filteredFlights = useMemo(() => {
+    return flights.filter((flight) => {
+      const keyword = search.trim().toLowerCase();
+
+      const matchesSearch =
+        !keyword ||
+        flight.flightNumber.toLowerCase().includes(keyword) ||
+        flight.airlineId?.name?.toLowerCase().includes(keyword) ||
+        flight.departureAirportId?.code?.toLowerCase().includes(keyword) ||
+        flight.arrivalAirportId?.code?.toLowerCase().includes(keyword);
+
+      const matchesStatus =
+        statusFilter === "all" || flight.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [flights, search, statusFilter]);
+
+  const handleFormChange = (
+    field: keyof FlightFormData,
+    value: string
+  ) => {
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+
+      // Khi đổi hãng bay, bỏ lựa chọn máy bay cũ.
+      if (field === "airlineId") {
+        next.aircraftId = "";
+      }
+
+      return next;
+    });
+  };
+
+  const openCreateModal = () => {
+    setEditingFlight(null);
+    setForm(initialForm);
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (flight: Flight) => {
+    setEditingFlight(flight);
+
+    setForm({
+      flightNumber: flight.flightNumber,
+      airlineId: flight.airlineId?._id || "",
+      aircraftId: flight.aircraftId?._id || "",
+      departureAirportId: flight.departureAirportId?._id || "",
+      arrivalAirportId: flight.arrivalAirportId?._id || "",
+      departureTime: toDateTimeLocal(flight.departureTime),
+      arrivalTime: toDateTimeLocal(flight.arrivalTime),
+      economyPrice: String(flight.economyPrice),
+      businessPrice: String(flight.businessPrice),
+      status: flight.status,
+    });
+
+    setIsModalOpen(true);
+  };
+
+  const validateForm = () => {
+    if (
+      !form.flightNumber.trim() ||
+      !form.airlineId ||
+      !form.aircraftId ||
+      !form.departureAirportId ||
+      !form.arrivalAirportId ||
+      !form.departureTime ||
+      !form.arrivalTime ||
+      !form.economyPrice ||
+      !form.businessPrice
+    ) {
+      alert("Vui lòng nhập đầy đủ thông tin chuyến bay!");
+      return false;
+    }
+
+    if (form.departureAirportId === form.arrivalAirportId) {
+      alert("Sân bay đi và sân bay đến không được trùng nhau!");
+      return false;
+    }
+
+    if (
+      new Date(form.arrivalTime).getTime() <=
+      new Date(form.departureTime).getTime()
+    ) {
+      alert("Thời gian đến phải sau thời gian khởi hành!");
+      return false;
+    }
+
+    if (
+      Number(form.economyPrice) <= 0 ||
+      Number(form.businessPrice) <= 0
+    ) {
+      alert("Giá vé phải lớn hơn 0!");
+      return false;
+    }
+
+    if (
+      Number(form.businessPrice) < Number(form.economyPrice)
+    ) {
+      alert("Giá vé thương gia không được thấp hơn giá vé phổ thông!");
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!validateForm()) return;
+
+    const payload: CreateFlightPayload = {
+      flightNumber: form.flightNumber.trim().toUpperCase(),
+      airlineId: form.airlineId,
+      aircraftId: form.aircraftId,
+      departureAirportId: form.departureAirportId,
+      arrivalAirportId: form.arrivalAirportId,
+      departureTime: new Date(form.departureTime).toISOString(),
+      arrivalTime: new Date(form.arrivalTime).toISOString(),
+      economyPrice: Number(form.economyPrice),
+      businessPrice: Number(form.businessPrice),
+      status: form.status,
+    };
+
+    try {
+      setSaving(true);
+
+      if (editingFlight) {
+        await updateFlight(editingFlight._id, payload as Partial<FlightPayload>);
+        alert("Cập nhật chuyến bay thành công!");
+      } else {
+        await createFlight(payload);
+        alert("Thêm chuyến bay thành công!");
+      }
+
+      setIsModalOpen(false);
+      setEditingFlight(null);
+      setForm(initialForm);
+
+      await fetchFlights();
+      await fetchAllFlights();
+    } catch (err) {
+      console.error("Lỗi khi lưu chuyến bay:", err);
+      alert("Không thể lưu chuyến bay. Vui lòng kiểm tra dữ liệu và thử lại!");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (flight: Flight) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn xóa chuyến bay ${flight.flightNumber}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await deleteFlight(flight._id);
+
+      alert("Xóa chuyến bay thành công!");
+
+      if (selectedFlight?._id === flight._id) {
+        setSelectedFlight(null);
+      }
+
+      await fetchFlights();
+      await fetchAllFlights();
+    } catch (err) {
+      console.error("Lỗi khi xóa chuyến bay:", err);
+      alert(
+        "Không thể xóa chuyến bay. Có thể chuyến bay đang được sử dụng trong Booking hoặc Ticket."
+      );
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-100 p-4 md:p-8">
-
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">
-          Booking Management
-        </h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Quản lý và theo dõi các đơn đặt vé
-        </p>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Flight Management
+          </h1>
+          <p className="mt-1 text-sm text-gray-600">
+            Quản lý và theo dõi các chuyến bay trong hệ thống
+          </p>
+        </div>
+
+        <button
+          onClick={openCreateModal}
+          className="flex items-center justify-center gap-2 rounded-lg bg-[#2c94e9] px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-600"
+        >
+          <Plus size={18} />
+          Thêm chuyến bay
+        </button>
       </div>
 
       {/* Statistics */}
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-
-        {/* Tổng Booking */}
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Tổng Booking</p>
-            <CalendarCheck className="text-[#2c94e9]" size={22} />
+            <p className="text-sm text-gray-500">Tổng chuyến bay</p>
+            <Plane className="text-[#2c94e9]" size={22} />
           </div>
-
           <h2 className="mt-3 text-2xl font-bold text-gray-900">
-            {allBookings.length}
+            {allFlights.length}
           </h2>
         </div>
 
-        {/* Đang chờ */}
         <div className="rounded-xl bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Đang chờ xác nhận</p>
+            <p className="text-sm text-gray-500">Đã lên lịch</p>
+            <CalendarDays className="text-blue-600" size={22} />
+          </div>
+          <h2 className="mt-3 text-2xl font-bold text-gray-900">
+            {scheduledCount}
+          </h2>
+        </div>
+
+        <div className="rounded-xl bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-gray-500">Bị hoãn</p>
             <Clock className="text-yellow-600" size={22} />
           </div>
-
           <h2 className="mt-3 text-2xl font-bold text-gray-900">
-            {pendingCount}
+            {delayedCount}
           </h2>
         </div>
 
-        {/* Đã xác nhận */}
         <div className="rounded-xl bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Đã xác nhận</p>
+            <p className="text-sm text-gray-500">Đã hoàn thành</p>
             <CheckCircle className="text-green-600" size={22} />
           </div>
-
           <h2 className="mt-3 text-2xl font-bold text-gray-900">
-            {confirmedCount}
+            {completedCount}
           </h2>
+          <p className="mt-1 text-xs text-gray-400">
+            {cancelledCount} chuyến đã hủy
+          </p>
         </div>
-
-        {/* Đã hủy */}
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Đã hủy</p>
-            <XCircle className="text-red-500" size={22} />
-          </div>
-
-          <h2 className="mt-3 text-2xl font-bold text-gray-900">
-            {cancelledCount}
-          </h2>
-        </div>
-
       </div>
 
-      {/* Booking table */}
+      {/* Flight table */}
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-
-        {/* Header và tìm kiếm */}
-        <div className="flex flex-col gap-4 border-b p-5 md:flex-row md:items-center md:justify-between">
-
+        <div className="flex flex-col gap-4 border-b p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-lg font-bold text-gray-900">
-              Danh sách Booking
+              Danh sách chuyến bay
             </h2>
-
             <p className="mt-1 text-sm text-gray-500">
-              Quản lý thông tin các đơn đặt vé trong hệ thống
+              Theo dõi thông tin và trạng thái các chuyến bay
             </p>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
-
-            {/* Search */}
             <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
               <Search size={18} className="text-gray-400" />
-
               <input
                 type="text"
-                placeholder="Tìm mã Booking..."
+                placeholder="Tìm mã chuyến bay..."
                 value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(event) => setSearch(event.target.value)}
                 className="w-full text-sm outline-none sm:w-48"
               />
             </div>
 
-            {/* Filter */}
             <select
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
+              onChange={(event) => setStatusFilter(event.target.value)}
               className="rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#2c94e9]"
             >
               <option value="all">Tất cả trạng thái</option>
-              <option value="pending">Chờ xác nhận</option>
-              <option value="confirmed">Đã xác nhận</option>
+              <option value="scheduled">Đã lên lịch</option>
+              <option value="delayed">Bị hoãn</option>
               <option value="cancelled">Đã hủy</option>
+              <option value="completed">Hoàn thành</option>
             </select>
-
           </div>
         </div>
 
-        {/* Loading / Error / Table */}
         {loading ? (
           <div className="p-10 text-center text-gray-500">
             Đang tải dữ liệu...
           </div>
         ) : error ? (
-          <div className="p-10 text-center text-red-500">
-            {error}
-          </div>
+          <div className="p-10 text-center text-red-500">{error}</div>
         ) : (
           <div className="overflow-x-auto">
-
-            <table className="w-full min-w-[1000px] text-left text-sm">
-
+            <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
-                  <th className="px-5 py-4">Mã Booking</th>
-                  <th className="px-5 py-4">Khách hàng</th>
                   <th className="px-5 py-4">Chuyến bay</th>
-                  <th className="px-5 py-4">Hành khách</th>
-                  <th className="px-5 py-4">Tổng tiền</th>
+                  <th className="px-5 py-4">Hãng bay</th>
+                  <th className="px-5 py-4">Hành trình</th>
+                  <th className="px-5 py-4">Khởi hành</th>
+                  <th className="px-5 py-4">Giờ đến</th>
+                  <th className="px-5 py-4">Giá phổ thông</th>
                   <th className="px-5 py-4">Trạng thái</th>
                   <th className="px-5 py-4 text-center">Thao tác</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-gray-100">
-
-                {bookings.map((booking) => {
-                  const status = getStatus(booking.status);
+                {filteredFlights.map((flight) => {
+                  const status = getStatus(flight.status);
 
                   return (
                     <tr
-                      key={booking._id}
+                      key={flight._id}
                       className="transition hover:bg-blue-50/40"
                     >
-
-                      {/* Mã Booking */}
                       <td className="px-5 py-4">
                         <p className="font-bold text-gray-900">
-                          {booking.bookingCode}
+                          {flight.flightNumber}
                         </p>
-
                         <p className="mt-1 text-xs text-gray-500">
-                          {new Date(booking.createdAt).toLocaleDateString("vi-VN")}
+                          {flight.aircraftId?.aircraftCode || "Chưa có máy bay"}
                         </p>
                       </td>
 
-                      {/* Khách hàng */}
                       <td className="px-5 py-4">
                         <p className="font-semibold text-gray-800">
-                          {booking.userId?.fullName || "Không xác định"}
+                          {flight.airlineId?.name || "Không xác định"}
                         </p>
-
                         <p className="mt-1 text-xs text-gray-500">
-                          {booking.userId?.email || "Không có email"}
+                          {flight.airlineId?.code || ""}
                         </p>
                       </td>
 
-                      {/* Chuyến bay */}
                       <td className="px-5 py-4">
-                        <p className="font-bold text-gray-900">
-                          {booking.flightId?.flightNumber || "Không xác định"}
-                        </p>
-
+                        <div className="flex items-center gap-2 font-semibold text-gray-800">
+                          <span>{flight.departureAirportId?.code || "--"}</span>
+                          <Plane size={14} className="text-[#2c94e9]" />
+                          <span>{flight.arrivalAirportId?.code || "--"}</span>
+                        </div>
                         <p className="mt-1 text-xs text-gray-500">
-                          {booking.flightId
-                            ? new Date(booking.flightId.departureTime).toLocaleString("vi-VN")
-                            : "Không có thông tin chuyến bay"}
+                          {flight.departureAirportId?.city || "--"} -{" "}
+                          {flight.arrivalAirportId?.city || "--"}
                         </p>
                       </td>
 
-                      {/* Hành khách */}
                       <td className="px-5 py-4 text-gray-700">
-                        {booking.passengers.length} người
+                        {formatDateTime(flight.departureTime)}
                       </td>
 
-                      {/* Tổng tiền */}
+                      <td className="px-5 py-4 text-gray-700">
+                        {formatDateTime(flight.arrivalTime)}
+                      </td>
+
                       <td className="px-5 py-4 font-semibold text-gray-800">
-                        {formatCurrency(booking.totalAmount)}
+                        {formatCurrency(flight.economyPrice)}
                       </td>
 
-                      {/* Trạng thái */}
                       <td className="px-5 py-4">
                         <span
                           className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
@@ -415,112 +609,96 @@ function BookingList() {
                         </span>
                       </td>
 
-                      {/* Thao tác */}
-                      <td className="px-5 py-4 text-center">
-                        <div className="flex items-center justify-center gap-2">
-
-                          {/* Xem chi tiết */}
+                      <td className="px-5 py-4">
+                        <div className="flex items-center justify-center gap-1">
                           <button
-                            onClick={() => handleViewBooking(booking)}
+                            onClick={() => setSelectedFlight(flight)}
                             className="rounded-lg p-2 text-[#2c94e9] transition hover:bg-blue-100"
-                            title="Xem chi tiết Booking"
+                            title="Xem chi tiết"
                           >
                             <Eye size={18} />
                           </button>
 
-                          {/* Hủy Booking */}
-                          {booking.status !== "cancelled" && (
-                            <button
-                              onClick={() => handleCancelBooking(booking)}
-                              className="rounded-lg p-2 text-red-500 transition hover:bg-red-100"
-                              title="Hủy Booking"
-                            >
-                              <Ban size={18} />
-                            </button>
-                          )}
+                          <button
+                            onClick={() => openEditModal(flight)}
+                            className="rounded-lg p-2 text-yellow-600 transition hover:bg-yellow-100"
+                            title="Chỉnh sửa"
+                          >
+                            <Pencil size={18} />
+                          </button>
 
+                          <button
+                            onClick={() => handleDelete(flight)}
+                            className="rounded-lg p-2 text-red-500 transition hover:bg-red-100"
+                            title="Xóa chuyến bay"
+                          >
+                            <Trash2 size={18} />
+                          </button>
                         </div>
                       </td>
-
                     </tr>
                   );
                 })}
-
               </tbody>
-
             </table>
 
-            {bookings.length === 0 && (
+            {filteredFlights.length === 0 && (
               <div className="p-10 text-center text-gray-500">
-                <CalendarCheck
-                  size={30}
-                  className="mx-auto mb-2 text-gray-300"
-                />
-                Không tìm thấy Booking phù hợp.
+                <Plane size={30} className="mx-auto mb-2 text-gray-300" />
+                Không tìm thấy chuyến bay phù hợp.
               </div>
             )}
-
           </div>
         )}
 
         {/* Pagination */}
         <div className="flex flex-col items-center justify-between gap-4 border-t px-5 py-4 sm:flex-row">
-
           <div className="text-sm text-gray-500">
-            Tổng cộng {total} Booking
+            Tổng cộng {total} chuyến bay
           </div>
 
           <div className="flex items-center gap-3">
-
             <button
-              onClick={() => setPage((prev) => prev - 1)}
+              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
               disabled={page <= 1 || loading}
-              className="cursor-pointer rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Trang trước
             </button>
 
             <span className="text-sm text-gray-600">
-              Trang {page} / {totalPages || 1}
+              Trang {page} / {totalPages}
             </span>
 
             <button
-              onClick={() => setPage((prev) => prev + 1)}
+              onClick={() =>
+                setPage((prev) => Math.min(totalPages, prev + 1))
+              }
               disabled={page >= totalPages || loading}
-              className="cursor-pointer rounded-lg bg-[#2c94e9] px-4 py-2 text-sm text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg bg-[#2c94e9] px-4 py-2 text-sm text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Trang sau
             </button>
-
           </div>
         </div>
-
       </div>
 
-      {/* Modal chi tiết Booking */}
-      {(detailLoading || selectedBooking) && (
+      {/* Modal thêm / sửa chuyến bay */}
+      {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white shadow-xl">
-
-            {/* Header */}
-            <div className="sticky top-0 flex items-center justify-between border-b bg-white p-5">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white p-5">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
-                  Chi tiết Booking
+                  {editingFlight ? "Cập nhật chuyến bay" : "Thêm chuyến bay"}
                 </h2>
-
-                {selectedBooking && (
-                  <p className="mt-1 text-sm text-gray-500">
-                    Mã Booking: {selectedBooking.bookingCode}
-                  </p>
-                )}
+                <p className="mt-1 text-sm text-gray-500">
+                  Nhập thông tin chuyến bay
+                </p>
               </div>
 
               <button
-                onClick={() => {
-                  setSelectedBooking(null);
-                  setBookingTickets([]);
-                }}
+                onClick={() => setIsModalOpen(false)}
                 className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
                 title="Đóng"
               >
@@ -528,237 +706,350 @@ function BookingList() {
               </button>
             </div>
 
-            {/* Nội dung */}
-            {detailLoading ? (
-              <div className="p-10 text-center text-gray-500">
-                Đang tải chi tiết Booking...
-              </div>
-            ) : selectedBooking && (
-              <div className="space-y-6 p-5">
+            <form onSubmit={handleSubmit} className="space-y-5 p-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Mã chuyến bay
+                  </label>
+                  <input
+                    value={form.flightNumber}
+                    onChange={(event) =>
+                      handleFormChange("flightNumber", event.target.value)
+                    }
+                    placeholder="Ví dụ: VN201"
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  />
+                </div>
 
-                {/* Thông tin Booking */}
-                <section>
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="font-bold text-gray-900">
-                      Thông tin đơn đặt vé
-                    </h3>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Hãng hàng không
+                  </label>
+                  <select
+                    value={form.airlineId}
+                    onChange={(event) =>
+                      handleFormChange("airlineId", event.target.value)
+                    }
+                    className="w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  >
+                    <option value="">Chọn hãng hàng không</option>
+                    {airlines.map((airline) => (
+                      <option key={airline._id} value={airline._id}>
+                        {airline.name} ({airline.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                    <span
-                      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
-                        getStatus(selectedBooking.status).className
-                      }`}
-                    >
-                      {getStatus(selectedBooking.status).label}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 rounded-lg bg-gray-50 p-4 sm:grid-cols-2">
-                    <div>
-                      <p className="text-xs text-gray-500">Mã Booking</p>
-                      <p className="mt-1 font-semibold">
-                        {selectedBooking.bookingCode}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-gray-500">Ngày đặt</p>
-                      <p className="mt-1 font-semibold">
-                        {new Date(selectedBooking.createdAt).toLocaleString("vi-VN")}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-gray-500">Tổng tiền</p>
-                      <p className="mt-1 font-bold text-[#2c94e9]">
-                        {formatCurrency(selectedBooking.totalAmount)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-gray-500">Số hành khách</p>
-                      <p className="mt-1 font-semibold">
-                        {selectedBooking.passengers.length} người
-                      </p>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Thông tin khách hàng */}
-                <section>
-                  <h3 className="mb-3 flex items-center gap-2 font-bold text-gray-900">
-                    <UserRound size={18} className="text-[#2c94e9]" />
-                    Thông tin khách hàng
-                  </h3>
-
-                  <div className="rounded-lg border p-4">
-                    <p className="font-semibold text-gray-900">
-                      {selectedBooking.userId?.fullName || "Không xác định"}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Máy bay
+                  </label>
+                  <select
+                    value={form.aircraftId}
+                    onChange={(event) =>
+                      handleFormChange("aircraftId", event.target.value)
+                    }
+                    disabled={!form.airlineId}
+                    className="w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9] disabled:bg-gray-100"
+                    required
+                  >
+                    <option value="">
+                      {form.airlineId
+                        ? "Chọn máy bay"
+                        : "Vui lòng chọn hãng bay trước"}
+                    </option>
+                    {availableAircrafts.map((aircraft) => (
+                      <option key={aircraft._id} value={aircraft._id}>
+                        {aircraft.aircraftCode} - {aircraft.model}
+                      </option>
+                    ))}
+                  </select>
+                  {form.airlineId && availableAircrafts.length === 0 && (
+                    <p className="mt-1 text-xs text-red-500">
+                      Hãng bay này chưa có máy bay đang hoạt động.
                     </p>
-
-                    <p className="mt-1 text-sm text-gray-500">
-                      Email: {selectedBooking.userId?.email || "Không có"}
-                    </p>
-
-                    <p className="mt-1 text-sm text-gray-500">
-                      Số điện thoại: {selectedBooking.userId?.phone || "Không có"}
-                    </p>
-                  </div>
-                </section>
-
-                {/* Thông tin chuyến bay */}
-                <section>
-                  <h3 className="mb-3 flex items-center gap-2 font-bold text-gray-900">
-                    <Plane size={18} className="text-[#2c94e9]" />
-                    Thông tin chuyến bay
-                  </h3>
-
-                  <div className="rounded-lg border p-4">
-                    <p className="font-bold text-gray-900">
-                      {selectedBooking.flightId?.flightNumber || "Không xác định"}
-                    </p>
-
-                    {selectedBooking.flightId && (
-                      <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                          <p className="text-xs text-gray-500">Giờ khởi hành</p>
-                          <p className="mt-1 text-sm font-semibold">
-                            {new Date(
-                              selectedBooking.flightId.departureTime
-                            ).toLocaleString("vi-VN")}
-                          </p>
-                        </div>
-
-                        <div>
-                          <p className="text-xs text-gray-500">Giờ đến</p>
-                          <p className="mt-1 text-sm font-semibold">
-                            {new Date(
-                              selectedBooking.flightId.arrivalTime
-                            ).toLocaleString("vi-VN")}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </section>
-
-                {/* Danh sách hành khách */}
-                <section>
-                  <h3 className="mb-3 font-bold text-gray-900">
-                    Danh sách hành khách
-                  </h3>
-
-                  <div className="overflow-x-auto rounded-lg border">
-                    <table className="w-full min-w-[600px] text-left text-sm">
-                      <thead className="bg-gray-50 text-xs text-gray-500">
-                        <tr>
-                          <th className="px-4 py-3">Họ tên</th>
-                          <th className="px-4 py-3">Ngày sinh</th>
-                          <th className="px-4 py-3">Hộ chiếu</th>
-                          <th className="px-4 py-3">Hạng vé</th>
-                        </tr>
-                      </thead>
-
-                      <tbody className="divide-y">
-                        {selectedBooking.passengers.map((passenger, index) => (
-                          <tr key={index}>
-                            <td className="px-4 py-3 font-medium">
-                              {passenger.fullName}
-                            </td>
-
-                            <td className="px-4 py-3">
-                              {new Date(passenger.dateOfBirth).toLocaleDateString("vi-VN")}
-                            </td>
-
-                            <td className="px-4 py-3">
-                              {passenger.passportNumber}
-                            </td>
-
-                            <td className="px-4 py-3 capitalize">
-                              {passenger.ticketClass === "business"
-                                ? "Thương gia"
-                                : "Phổ thông"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-
-                {/* Danh sách Ticket */}
-                <section>
-                  <h3 className="mb-3 flex items-center gap-2 font-bold text-gray-900">
-                    <Ticket size={18} className="text-[#2c94e9]" />
-                    Danh sách Ticket
-                  </h3>
-
-                  {bookingTickets.length === 0 ? (
-                    <p className="rounded-lg bg-gray-50 p-4 text-center text-sm text-gray-500">
-                      Booking này chưa có Ticket.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto rounded-lg border">
-                      <table className="w-full min-w-[600px] text-left text-sm">
-                        <thead className="bg-gray-50 text-xs text-gray-500">
-                          <tr>
-                            <th className="px-4 py-3">Mã Ticket</th>
-                            <th className="px-4 py-3">Hành khách</th>
-                            <th className="px-4 py-3">Ghế</th>
-                            <th className="px-4 py-3">Hạng vé</th>
-                            <th className="px-4 py-3">Trạng thái</th>
-                          </tr>
-                        </thead>
-
-                        <tbody className="divide-y">
-                          {bookingTickets.map((ticket) => (
-                            <tr key={ticket._id}>
-                              <td className="px-4 py-3 font-semibold">
-                                {ticket.ticketNumber}
-                              </td>
-
-                              <td className="px-4 py-3">
-                                {ticket.passengerName}
-                              </td>
-
-                              <td className="px-4 py-3">
-                                {ticket.seatNumber || "Chưa xếp ghế"}
-                              </td>
-
-                              <td className="px-4 py-3 capitalize">
-                                {ticket.ticketClass === "business"
-                                  ? "Thương gia"
-                                  : "Phổ thông"}
-                              </td>
-
-                              <td className="px-4 py-3">
-                                <span
-                                  className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
-                                    ticket.status === "issued"
-                                      ? "bg-green-100 text-green-700"
-                                      : "bg-red-100 text-red-600"
-                                  }`}
-                                >
-                                  {ticket.status === "issued"
-                                    ? "Đã phát hành"
-                                    : "Đã hủy"}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
                   )}
-                </section>
+                </div>
 
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Trạng thái
+                  </label>
+                  <select
+                    value={form.status}
+                    onChange={(event) =>
+                      handleFormChange("status", event.target.value)
+                    }
+                    className="w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                  >
+                    <option value="scheduled">Đã lên lịch</option>
+                    <option value="delayed">Bị hoãn</option>
+                    <option value="cancelled">Đã hủy</option>
+                    <option value="completed">Hoàn thành</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Sân bay khởi hành
+                  </label>
+                  <select
+                    value={form.departureAirportId}
+                    onChange={(event) =>
+                      handleFormChange("departureAirportId", event.target.value)
+                    }
+                    className="w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  >
+                    <option value="">Chọn sân bay đi</option>
+                    {airports.map((airport) => (
+                      <option key={airport._id} value={airport._id}>
+                        {airport.code} - {airport.city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Sân bay đến
+                  </label>
+                  <select
+                    value={form.arrivalAirportId}
+                    onChange={(event) =>
+                      handleFormChange("arrivalAirportId", event.target.value)
+                    }
+                    className="w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  >
+                    <option value="">Chọn sân bay đến</option>
+                    {airports.map((airport) => (
+                      <option key={airport._id} value={airport._id}>
+                        {airport.code} - {airport.city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Thời gian khởi hành
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={form.departureTime}
+                    onChange={(event) =>
+                      handleFormChange("departureTime", event.target.value)
+                    }
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Thời gian đến
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={form.arrivalTime}
+                    onChange={(event) =>
+                      handleFormChange("arrivalTime", event.target.value)
+                    }
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Giá vé phổ thông (VNĐ)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={form.economyPrice}
+                    onChange={(event) =>
+                      handleFormChange("economyPrice", event.target.value)
+                    }
+                    placeholder="Ví dụ: 1500000"
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Giá vé thương gia (VNĐ)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={form.businessPrice}
+                    onChange={(event) =>
+                      handleFormChange("businessPrice", event.target.value)
+                    }
+                    placeholder="Ví dụ: 3000000"
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-[#2c94e9]"
+                    required
+                  />
+                </div>
               </div>
-            )}
+
+              <div className="flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  disabled={saving}
+                  className="rounded-lg border px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Hủy
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-[#2c94e9] px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-600 disabled:opacity-60"
+                >
+                  {saving
+                    ? "Đang lưu..."
+                    : editingFlight
+                      ? "Lưu thay đổi"
+                      : "Thêm chuyến bay"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
+      {/* Modal xem chi tiết */}
+      {selectedFlight && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b p-5">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Chi tiết chuyến bay
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  {selectedFlight.flightNumber}
+                </p>
+              </div>
+
+              <button
+                onClick={() => setSelectedFlight(null)}
+                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                title="Đóng"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-5 p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-gray-500">Trạng thái chuyến bay</p>
+                  <span
+                    className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                      getStatus(selectedFlight.status).className
+                    }`}
+                  >
+                    {getStatus(selectedFlight.status).label}
+                  </span>
+                </div>
+                <Plane size={32} className="text-[#2c94e9]" />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs text-gray-500">Mã chuyến bay</p>
+                  <p className="mt-1 font-bold">
+                    {selectedFlight.flightNumber}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-500">Hãng hàng không</p>
+                  <p className="mt-1 font-semibold">
+                    {selectedFlight.airlineId?.name || "--"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-500">Máy bay</p>
+                  <p className="mt-1 font-semibold">
+                    {selectedFlight.aircraftId?.aircraftCode || "--"} -{" "}
+                    {selectedFlight.aircraftId?.model || ""}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-500">Mã hãng bay</p>
+                  <p className="mt-1 font-semibold">
+                    {selectedFlight.airlineId?.code || "--"}
+                  </p>
+                </div>
+              </div>
+
+              <section>
+                <h3 className="mb-3 font-bold text-gray-900">Hành trình</h3>
+                <div className="grid grid-cols-1 gap-4 rounded-xl border p-4 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs text-gray-500">Điểm khởi hành</p>
+                    <p className="mt-1 text-lg font-bold text-gray-900">
+                      {selectedFlight.departureAirportId?.code || "--"}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      {selectedFlight.departureAirportId?.city || ""}
+                    </p>
+                    <p className="mt-2 text-sm">
+                      {formatDateTime(selectedFlight.departureTime)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-gray-500">Điểm đến</p>
+                    <p className="mt-1 text-lg font-bold text-gray-900">
+                      {selectedFlight.arrivalAirportId?.code || "--"}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      {selectedFlight.arrivalAirportId?.city || ""}
+                    </p>
+                    <p className="mt-2 text-sm">
+                      {formatDateTime(selectedFlight.arrivalTime)}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="mb-3 font-bold text-gray-900">Giá vé</h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-xl border p-4">
+                    <p className="text-sm text-gray-500">Phổ thông</p>
+                    <p className="mt-2 font-bold text-[#2c94e9]">
+                      {formatCurrency(selectedFlight.economyPrice)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border p-4">
+                    <p className="text-sm text-gray-500">Thương gia</p>
+                    <p className="mt-2 font-bold text-[#2c94e9]">
+                      {formatCurrency(selectedFlight.businessPrice)}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export default BookingList;
+export default FlightList;
