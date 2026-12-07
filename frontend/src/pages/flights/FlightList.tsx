@@ -211,15 +211,35 @@ function FlightList() {
     }
   };
 
-  const fetchAllFlights = async () => {
-    try {
-      const response = await getFlights(1, 10000);
-      setAllFlights(response.data);
-    } catch (err) {
-      console.error("Lỗi khi tải thống kê chuyến bay:", err);
-    }
-  };
+ const fetchAllFlights = async () => {
+  try {
+    // Lấy trang đầu tiên để biết tổng số trang
+    const firstResponse = await getFlights(1, limit);
 
+    let allData = [...firstResponse.data];
+
+    // Nếu còn trang khác thì tiếp tục lấy
+    const totalPageCount = firstResponse.totalPages || 1;
+
+    if (totalPageCount > 1) {
+      const remainingPages = await Promise.all(
+        Array.from({ length: totalPageCount - 1 }, (_, index) =>
+          getFlights(index + 2, limit)
+        )
+      );
+
+      remainingPages.forEach((response) => {
+        allData = [...allData, ...response.data];
+      });
+    }
+
+    setAllFlights(allData);
+
+    console.log("Dữ liệu thống kê chuyến bay:", allData);
+  } catch (err) {
+    console.error("Lỗi khi tải thống kê chuyến bay:", err);
+  }
+};
   const fetchFormOptions = async () => {
     try {
       const [airlineData, aircraftData, airportData] = await Promise.all([
